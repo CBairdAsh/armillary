@@ -406,7 +406,7 @@ function layoutComets(system, scale, pitch) {
       y: mark.y,
       tail,
       color: elements.color,
-      name: comet.name || '',
+      name,
       paths: cometTracks(elements, scale, pitch),
       title: `${name} ${comet.composition || 'Comet'}, ${comet.periodType || 'comet'}, ${comet.period} yr`,
     };
@@ -682,11 +682,18 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       return { ...labelFrom(at, scale), text: formatAU(au) };
     });
     settleLabels(labels);
+    const mid = Math.sqrt(hz.inner * hz.outer);
+    const named = projectVector(orbitVector(diskElements(mid), Math.PI * 0.35), scale, pitch);
     hzLayout = {
       innerPath: ringPath(innerPoints),
       outerPath: ringPath(outerPoints),
       bandPath: `${ringPath(outerPoints)} ${ringPath([...innerPoints].reverse())}`,
       labels,
+      label: {
+        x: Math.min(scale.width - 110, Math.max(110, named.x)),
+        y: Math.min(scale.height - 30, Math.max(30, named.y)),
+        text: 'Habitable Zone',
+      },
     };
   }
 

@@ -872,6 +872,20 @@ input, button, select, textarea {
   stroke-width: 1.7;
 }
 
+.orrery-hz {
+  cursor: pointer;
+}
+
+.orrery-comet-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
 .orrery-comet-path {
   fill: none;
   stroke-width: 1;

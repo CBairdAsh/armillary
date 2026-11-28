@@ -679,6 +679,32 @@ function besideBody(body, frame, zoom, box) {
   return first;
 }
 
+/**
+ * Habitable-zone name, kept on the band when the ring is large enough to
+ * hold it and stepped outward when a fitted chart would drop the plate
+ * on the star.
+ * @param {object} frame
+ * @param {number} zoom
+ */
+function hzNamePoint(frame, zoom) {
+  const label = frame.hz?.label;
+  if (!label) return null;
+  const box = plateBox(label.text, nameplateMetrics(zoom, false));
+  const halfW = (box.boxW / 2 + 8) / zoom;
+  const halfH = (box.boxH / 2 + 8) / zoom;
+  const dx = label.x - frame.cx;
+  const dy = label.y - frame.cy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const need = (40 / zoom) + Math.abs(ux) * halfW + Math.abs(uy) * halfH;
+  const dist = Math.max(len, need);
+  return {
+    x: Math.min(frame.width - halfW, Math.max(halfW, frame.cx + ux * dist)),
+    y: Math.min(frame.height - halfH, Math.max(halfH, frame.cy + uy * dist)),
+  };
+}
+
 function nameplateCorners(x, y, width, height) {
   const arm = 8;
   const left = x - 1.5;
@@ -1208,7 +1234,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     if (touchAtFit) return;
     const svg = event.currentTarget;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    const onMark = !!event.target.closest?.('[data-orrery-world]');
+    const onMark = !!event.target.closest?.('[data-orrery-world], [data-orrery-label]');
     if (pointers.current.size >= 2) {
       dragRef.current = null;
       setDragging(false);
@@ -1271,7 +1297,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
     setDragging(false);
-    if (!drag.moved && !event.target.closest?.('[data-orrery-world]')) {
+    if (!drag.moved && !event.target.closest?.('[data-orrery-world], [data-orrery-label]')) {
       if (lunar) {
         setMoonPick(null);
         return;
@@ -1406,24 +1432,48 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               </g>
             )}
             {frame.hz && (
-              <path
-                d={frame.hz.bandPath}
-                fill={C.HABITABLE || '#4CAF7D'}
-                fillOpacity="0.10"
-                fillRule="evenodd"
-              />
+              <g
+                data-orrery-label="hz"
+                onMouseEnter={() => setHoverId('hz')}
+                onMouseLeave={() => setHoverId(current => (current === 'hz' ? null : current))}
+              >
+                <path
+                  d={frame.hz.bandPath}
+                  className="orrery-hz"
+                  fill={C.HABITABLE || '#4CAF7D'}
+                  fillOpacity="0.10"
+                  fillRule="evenodd"
+                >
+                  <title>Habitable Zone</title>
+                </path>
+                {[frame.hz.innerPath, frame.hz.outerPath].map(path => (
+                  <path
+                    key={path}
+                    d={path}
+                    fill="none"
+                    stroke={C.HABITABLE || '#4CAF7D'}
+                    strokeOpacity="0.4"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
+                    pointerEvents="none"
+                  />
+                ))}
+                {hoverId === 'hz' && frame.hz.label && (() => {
+                  const at = hzNamePoint(frame, view.z);
+                  return (
+                    <NamePlate
+                      x={at.x}
+                      y={at.y}
+                      zoom={view.z}
+                      fill={C.HABITABLE || '#4CAF7D'}
+                      framed
+                    >
+                      {frame.hz.label.text}
+                    </NamePlate>
+                  );
+                })()}
+              </g>
             )}
-            {frame.hz && [frame.hz.innerPath, frame.hz.outerPath].map(path => (
-              <path
-                key={path}
-                d={path}
-                fill="none"
-                stroke={C.HABITABLE || '#4CAF7D'}
-                strokeOpacity="0.4"
-                strokeWidth="1"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
             <g stroke={C.BORDER_HI} strokeWidth="1" opacity="0.8" pointerEvents="none">
               <line x1={frame.cx - 4} y1={frame.cy} x2={frame.cx + 4} y2={frame.cy} vectorEffect="non-scaling-stroke" />
               <line x1={frame.cx} y1={frame.cy - 4} x2={frame.cx} y2={frame.cy + 4} vectorEffect="non-scaling-stroke" />
@@ -1463,9 +1513,17 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               </g>
             ))}
             {frame.comets?.map(comet => (
-              <g key={`comet-path-${comet.id}`} pointerEvents="none">
+              <g
+                key={`comet-path-${comet.id}`}
+                data-orrery-label="comet"
+                onMouseEnter={() => setHoverId(comet.id)}
+                onMouseLeave={() => setHoverId(current => (current === comet.id ? null : current))}
+              >
                 {comet.paths.map(path => (
-                  <path key={path} className="orrery-comet-path" d={path} stroke={comet.color} />
+                  <g key={path}>
+                    <path d={path} className="orrery-comet-hit" />
+                    <path className="orrery-comet-path" d={path} stroke={comet.color} />
+                  </g>
                 ))}
               </g>
             ))}
@@ -1681,7 +1739,12 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               );
             })}
             {frame.comets?.map(comet => (
-              <g key={`comet-${comet.id}`}>
+              <g
+                key={`comet-${comet.id}`}
+                data-orrery-label="comet"
+                onMouseEnter={() => setHoverId(comet.id)}
+                onMouseLeave={() => setHoverId(current => (current === comet.id ? null : current))}
+              >
                 <CometMark comet={comet} />
                 <circle
                   className="orrery-hit"
