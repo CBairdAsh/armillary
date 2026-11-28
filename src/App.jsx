@@ -9,7 +9,7 @@ import { C, ZONE_COLORS, navBtn, cardStyle, lockStripeStyle, lockBtnStyle, panel
 import BootSequence from './components/BootSequence.jsx';
 import { MarkSlot, WorldMark, worldMarkKind } from './components/WorldMarks.jsx';
 import Orrery from './components/Orrery.jsx';
-import { apparentSuns, sunMeasure } from './data/orrery.js';
+import { apparentSuns, KUIPER_ID, sunMeasure } from './data/orrery.js';
 import UpdateNotice, { releaseAlreadySeen, markReleaseSeen } from './components/UpdateNotice.jsx';
 import { KOFI_URL, SUBSTACK_URL, LIVE_URL, LINKTREE, APP_VERSION } from './config.js';
 
@@ -946,10 +946,24 @@ function SpeciesCard({ species, index, onRename }) {
   );
 }
 
-function KuiperCard({ belt }) {
+function KuiperCard({ belt, selected = false, onSelect }) {
   return (
-    <div className="world-card" style={cardStyle(false, C.COLD)}>
-      <div style={{ ...lockStripeStyle(false, C.COLD), minHeight: 64, cursor: 'default' }} />
+    <div
+      className={selected ? 'world-card world-card--selected' : 'world-card'}
+      data-world-id={KUIPER_ID}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      onClick={() => onSelect?.()}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect?.();
+        }
+      }}
+      style={{ ...cardStyle(false, C.COLD), cursor: 'pointer' }}
+    >
+      <div style={{ ...lockStripeStyle(false, C.COLD), minHeight: 64 }} />
       <div className="world-card-body">
         <div className="world-head flex-row flex-wrap gap-md">
           <div className="world-identity">
@@ -1887,7 +1901,11 @@ export default function App() {
               );
             })()}
             {kuiperBeltCard(active) && (
-              <KuiperCard belt={kuiperBeltCard(active)} />
+              <KuiperCard
+                belt={kuiperBeltCard(active)}
+                selected={selectedWorldId === KUIPER_ID}
+                onSelect={() => selectWorld(KUIPER_ID, 'card')}
+              />
             )}
           </div>
 

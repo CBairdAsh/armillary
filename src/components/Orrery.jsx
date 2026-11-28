@@ -7,6 +7,7 @@ import {
   buildMoonPlate,
   buildOrrery,
   formatAngular,
+  KUIPER_ID,
   sunMeasure,
 } from '../data/orrery.js';
 import { bodyColor } from '../data/bodyColor.js';
@@ -1008,6 +1009,19 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
       return stopFocus;
     }
 
+    if (selectedId === KUIPER_ID) {
+      const start = moonWorldId ? (systemViewRef.current || { ...FIT, pitch }) : viewRef.current;
+      if (moonWorldId) {
+        setMoonWorldId(null);
+        setMoonPick(null);
+        setHoverId(null);
+      }
+      const plate = system ? buildOrrery(system, null, pitch) : null;
+      if (!plate?.belt) return undefined;
+      flyTo(plate, { markX: plate.belt.focusX, markY: plate.belt.focusY }, start);
+      return stopFocus;
+    }
+
     if (moonWorldId) {
       const restored = systemViewRef.current || { ...FIT, pitch };
       setMoonWorldId(null);
@@ -1304,16 +1318,16 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               <feTurbulence type="fractalNoise" baseFrequency="0.012 0.006" numOctaves="2" seed="4" result="cloud" />
               <feComposite in="fine" in2="cloud" operator="arithmetic" k1="0" k2="0.65" k3="0.55" k4="0" result="noise" />
               <feComponentTransfer in="noise" result="dust">
-                <feFuncR type="linear" slope="0.7" intercept="0.32" />
-                <feFuncG type="linear" slope="0.22" intercept="0.06" />
-                <feFuncB type="linear" slope="0.1" intercept="0.02" />
-                <feFuncA type="linear" slope="1.55" intercept="-0.28" />
+              <feFuncR type="linear" slope="0.48" intercept="0.16" />
+              <feFuncG type="linear" slope="0.14" intercept="0.03" />
+              <feFuncB type="linear" slope="0.06" intercept="0.01" />
+              <feFuncA type="linear" slope="1.05" intercept="-0.42" />
               </feComponentTransfer>
               <feComposite in="dust" in2="SourceGraphic" operator="in" result="clipped" />
-              <feGaussianBlur in="clipped" stdDeviation="5.4" />
+              <feGaussianBlur in="clipped" stdDeviation="9" />
             </filter>
-            <filter id={`${hazeId}-glow`} x="-70%" y="-70%" width="240%" height="240%">
-              <feGaussianBlur stdDeviation="16" />
+            <filter id={`${hazeId}-glow`} x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="24" />
             </filter>
             <filter id={shellId} x="-20%" y="-20%" width="140%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="noise" />
@@ -1324,21 +1338,56 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
           <rect data-sky="1" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent" pointerEvents="all" />
           <g key={lunar ? `moons-${moonWorld.id}` : 'system'} className="orrery-plate" transform={plate}>
             {frame.belt && (
-              <g pointerEvents="none">
+              <g
+                data-orrery-world={KUIPER_ID}
+                role="button"
+                tabIndex={0}
+                aria-label="Kuiper Belt"
+                aria-pressed={selectedId === KUIPER_ID}
+                onMouseEnter={() => setHoverId(KUIPER_ID)}
+                onMouseLeave={() => setHoverId(current => (current === KUIPER_ID ? null : current))}
+                onFocus={() => setHoverId(KUIPER_ID)}
+                onBlur={() => setHoverId(current => (current === KUIPER_ID ? null : current))}
+                onClick={() => onSelect?.(KUIPER_ID)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect?.(KUIPER_ID);
+                  }
+                }}
+              >
+                <g pointerEvents="none">
+                  <path
+                    d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
+                    className={frame.belt.narrow ? 'orrery-kuiper-haze orrery-kuiper-haze--narrow' : 'orrery-kuiper-haze'}
+                    fillRule="evenodd"
+                    filter={`url(#${hazeId}-glow)`}
+                  />
+                  <path
+                    d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
+                    className={frame.belt.narrow ? 'orrery-kuiper orrery-kuiper--narrow' : 'orrery-kuiper'}
+                    fillRule="evenodd"
+                    filter={`url(#${hazeId})`}
+                  />
+                </g>
                 <path
                   d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
-                  className={frame.belt.narrow ? 'orrery-kuiper-haze orrery-kuiper-haze--narrow' : 'orrery-kuiper-haze'}
+                  className={frame.belt.narrow ? 'orrery-kuiper-hit orrery-kuiper-hit--narrow' : 'orrery-kuiper-hit'}
                   fillRule="evenodd"
-                  filter={`url(#${hazeId}-glow)`}
-                />
-                <path
-                  d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
-                  className={frame.belt.narrow ? 'orrery-kuiper orrery-kuiper--narrow' : 'orrery-kuiper'}
-                  fillRule="evenodd"
-                  filter={`url(#${hazeId})`}
                 >
                   <title>Kuiper Belt</title>
                 </path>
+                {hoverId === KUIPER_ID && frame.belt.label && (
+                  <NamePlate
+                    x={frame.belt.label.x}
+                    y={frame.belt.label.y}
+                    zoom={view.z}
+                    fill="#f0d2c8"
+                    framed
+                  >
+                    {frame.belt.label.text}
+                  </NamePlate>
+                )}
               </g>
             )}
             {frame.shell && (
@@ -1517,17 +1566,6 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 </PlateText>
               );
             })}
-            {frame.belt?.label && (
-              <NamePlate
-                x={frame.belt.label.x}
-                y={frame.belt.label.y}
-                zoom={view.z}
-                fill="#f0d2c8"
-                framed
-              >
-                {frame.belt.label.text}
-              </NamePlate>
-            )}
             {frame.shell?.label && (
               <NamePlate
                 x={frame.shell.label.x}

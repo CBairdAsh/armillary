@@ -55,6 +55,9 @@ const VIEW = {
 const WORLD_LABEL_ANGLE = -Math.PI / 5;
 const HZ_LABEL_ANGLE = Math.PI + Math.PI / 5;
 const BELT_LABEL_ANGLE = Math.PI / 2;
+
+/** Selection id for the Kuiper belt. It is not a world. */
+export const KUIPER_ID = 'kuiper';
 const SHELL_LABEL_ANGLE = Math.PI * 0.75;
 
 const DISC_RADIUS = {
@@ -648,6 +651,8 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       bandPath: `${ringPath(outerPoints)} ${ringPath([...innerPoints].reverse())}`,
       narrow: drawn < 8,
       label,
+      focusX: at.x,
+      focusY: at.y,
     };
   }
 
