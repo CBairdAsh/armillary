@@ -586,6 +586,18 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
         };
       })
       : null;
+    const rocks = entry.world.worldType === 'Asteroid Belt'
+      ? [0.85, 1.7, 2.7, 4.15].map((offset, rockIndex) => {
+        const at = projectVector(orbitVector(elements, angle + offset), scale, pitch);
+        return {
+          x: at.x,
+          y: at.y,
+          tangent: Math.atan2(at.y - scale.cy, at.x - scale.cx) * 180 / Math.PI + 90,
+          scale: [0.4, 0.52, 0.36, 0.46][rockIndex],
+          seed: `${entry.world.id}|rock|${rockIndex}`,
+        };
+      })
+      : null;
     return {
       id: entry.world.id,
       index: entry.index,
@@ -607,6 +619,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       ringX: onRing.x,
       ringY: onRing.y,
       specks,
+      rocks,
       selected,
       label,
       name: shortName(entry.world),

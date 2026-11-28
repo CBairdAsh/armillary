@@ -318,11 +318,11 @@ function ShadedDisc({ uid, r, color, kind, seed = '', facet = '' }) {
   );
 }
 
-function Belt({ color, uid, seed = '', tangent = 0 }) {
+function Belt({ color, uid, seed = '', tangent = 0, scale = 1 }) {
   const field = asteroidFieldUrl(color, seed);
   if (!field) {
     return (
-      <g>
+      <g transform={`scale(${scale})`}>
         <g transform="translate(-6 0)">
           <ShadedDisc uid={`${uid}a`} r={1.5} color={color} kind="rock" />
         </g>
@@ -334,7 +334,7 @@ function Belt({ color, uid, seed = '', tangent = 0 }) {
     );
   }
   return (
-    <g transform={`rotate(${tangent})`} pointerEvents="none">
+    <g transform={`rotate(${tangent}) scale(${scale})`} pointerEvents="none">
       <image
         href={field}
         x={-23}
@@ -1307,13 +1307,13 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 <feFuncR type="linear" slope="0.7" intercept="0.32" />
                 <feFuncG type="linear" slope="0.22" intercept="0.06" />
                 <feFuncB type="linear" slope="0.1" intercept="0.02" />
-                <feFuncA type="linear" slope="2.4" intercept="-0.95" />
+                <feFuncA type="linear" slope="1.55" intercept="-0.28" />
               </feComponentTransfer>
-              <feGaussianBlur in="dust" stdDeviation="0.8" result="soft" />
-              <feComposite in="soft" in2="SourceGraphic" operator="in" />
+              <feComposite in="dust" in2="SourceGraphic" operator="in" result="clipped" />
+              <feGaussianBlur in="clipped" stdDeviation="5.4" />
             </filter>
-            <filter id={`${hazeId}-glow`} x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="8" />
+            <filter id={`${hazeId}-glow`} x="-70%" y="-70%" width="240%" height="240%">
+              <feGaussianBlur stdDeviation="16" />
             </filter>
             <filter id={shellId} x="-20%" y="-20%" width="140%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="noise" />
@@ -1405,6 +1405,11 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                     fill={mixHex(ink(body), '#14110e', speck.shade || 0)}
                     opacity="0.9"
                   />
+                ))}
+                {body.rocks?.map(rock => (
+                  <g key={rock.seed} transform={`translate(${rock.x} ${rock.y})`}>
+                    <Belt color={ink(body)} uid={rock.seed} seed={rock.seed} tangent={rock.tangent} scale={rock.scale} />
+                  </g>
                 ))}
               </g>
             ))}

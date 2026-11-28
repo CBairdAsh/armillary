@@ -696,15 +696,15 @@ input, button, select, textarea {
 
 .orrery-kuiper-haze {
   fill: #8d3c30;
-  fill-opacity: 0.28;
+  fill-opacity: 0.62;
   stroke: none;
 }
 
 .orrery-kuiper-haze--narrow {
   fill: none;
   stroke: #8d3c30;
-  stroke-opacity: 0.4;
-  stroke-width: 46;
+  stroke-opacity: 0.74;
+  stroke-width: 68;
 }
 
 .orrery-kuiper {
