@@ -304,6 +304,58 @@ function diskElements(au) {
   return { a: au, e: 0, i: 0, node: 0, peri: 0, inclination: 0 };
 }
 
+// Icy bodies with a tholin stain. Most are faint. A few are large enough
+// to catch a highlight. A stirred belt lifts some of them off the plane.
+const KUIPER_TONES = ['#d7e2e8', '#c8b8a8', '#a85c48', '#8f9aa2', '#c47258', '#efe8df', '#6a463c', '#b7c6ce'];
+
+function kuiperRoll(seedKey, salt, index) {
+  let hash = (2166136261 ^ Math.imul(index + 1, 374761393)) >>> 0;
+  const value = `${salt}|${seedKey}`;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 1274126177);
+  return (hash >>> 0) / 4294967296;
+}
+
+function kuiperBodies(belt, scale, pitch, seedKey) {
+  const drawn = radiusFor(belt.outer, scale) - radiusFor(belt.inner, scale);
+  const count = drawn < 12 ? 120 : 168;
+  const span = Math.max(0.01, belt.outer - belt.inner);
+  const bodies = [];
+  for (let index = 0; index < count; index += 1) {
+    const place = kuiperRoll(seedKey, 'place', index);
+    const radial = kuiperRoll(seedKey, 'radial', index);
+    const lift = kuiperRoll(seedKey, 'lift', index);
+    const size = kuiperRoll(seedKey, 'size', index);
+    const mid = Math.pow(radial, 0.72);
+    const au = belt.inner + span * (0.06 + mid * 0.9);
+    const hot = belt.stirred && lift > 0.62;
+    const degrees = hot ? 7 + (lift - 0.62) * 48 : 0.8 + lift * 3.2;
+    const elements = {
+      a: au,
+      e: hot ? (lift - 0.62) * 0.22 : lift * 0.04,
+      i: degrees * Math.PI / 180,
+      node: place * Math.PI * 2,
+      peri: lift * Math.PI * 2,
+      inclination: 0,
+    };
+    const at = projectVector(orbitVector(elements, place * Math.PI * 2), scale, pitch);
+    const dwarf = size > 0.9;
+    bodies.push({
+      x: at.x,
+      y: at.y,
+      r: dwarf ? 6.2 + size * 3.4 : 2.1 + size * 2.2,
+      fill: KUIPER_TONES[Math.floor(kuiperRoll(seedKey, 'tone', index) * KUIPER_TONES.length)],
+      opacity: dwarf ? 0.98 : 0.62 + size * 0.38,
+      ice: dwarf || size > 0.55,
+    });
+  }
+  return bodies;
+}
+
 function hashUnit(text) {
   let hash = 2166136261;
   const value = String(text);
@@ -570,9 +622,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     const degrees = Math.round(elements.inclination);
     const label = showLabel ? {
       ...labelFrom(onRing, scale),
-      text: selected
-        ? `${shortName(entry.world)}  ${formatAU(entry.world.orbitalAU)}`
-        : formatAU(entry.world.orbitalAU),
+      text: formatAU(entry.world.orbitalAU),
       selected,
     } : null;
     if (label) bodyLabels.push(label);
@@ -636,6 +686,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       bandPath: `${ringPath(outerPoints)} ${ringPath([...innerPoints].reverse())}`,
       narrow: drawn < 8,
       label,
+      bodies: kuiperBodies(belt, scale, pitch, system?.id || 'belt'),
     };
   }
 

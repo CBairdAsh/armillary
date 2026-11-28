@@ -695,25 +695,12 @@ input, button, select, textarea {
 }
 
 .orrery-kuiper {
-  fill: #c45a42;
-  fill-opacity: 0.78;
+  fill: #1c242c;
+  fill-opacity: 0.55;
 }
 
 .orrery-kuiper--narrow {
-  fill-opacity: 0.88;
-}
-
-.orrery-kuiper-edge {
-  fill: none;
-  stroke: #e7b2a2;
-  stroke-opacity: 0.22;
-  stroke-width: 16;
-}
-
-.orrery-kuiper-edge--narrow {
-  stroke: #f0c2b4;
-  stroke-opacity: 0.38;
-  stroke-width: 22;
+  fill-opacity: 0.7;
 }
 
 .orrery-shell-glow {

@@ -241,9 +241,9 @@ Ready to commit/push/deploy when all are true:
 
 | # | Action | Expected |
 |---|--------|----------|
-| S-1 | **Sol** | The system is named SOL. Earth is locked and habitable. The neighborhood lists Proxima Centauri, Sirius, and Tau Ceti |
-| S-2 | **Name** on that system | The names already on the cards stay |
-| S-3 | **Generate New**, then **Name** | Empty star, world, moon, and species fields fill. A name you typed first stays |
+| S-1 | **Generate Sol** | The system is named SOL. Earth is locked and habitable. The neighborhood lists Proxima Centauri, Sirius, and Tau Ceti |
+| S-2 | **Add Names** on that system | The names already on the cards stay |
+| S-3 | **Generate New**, then **Add Names** | Empty star, world, moon, and species fields fill. A name you typed first stays |
 | S-4 | A system whose overview mentions a Dyson sphere or an abandoned shell | The orrery shows a labeled ring around the star. World cards say NO STARLIGHT |
 
 ## v1.9 notes page

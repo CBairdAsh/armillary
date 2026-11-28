@@ -1688,7 +1688,7 @@ export default function App() {
                 style={navBtn(false, C.STAR_G || C.PRIMARY)}
                 title="Load the Sun, the planets, the belts, and the named neighbors. The bodies stay locked."
               >
-                Sol
+                Generate Sol
               </button>
             )}
             <button
@@ -1697,7 +1697,7 @@ export default function App() {
               style={navBtn(false, C.PRIMARY, true)}
               title="Fill empty names. The star names the worlds. Species use their own pattern."
             >
-              Name
+              Add Names
             </button>
             {!active.isRoguePlanet && <button onClick={handleRedraw} style={navBtn(false, C.PRIMARY)}>↻ Redraw Free</button>}
             <button onClick={handleUnlockAll}       style={navBtn(false, C.TEXT_DIM, true)}>⊘ Unlock All</button>

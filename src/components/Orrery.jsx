@@ -859,7 +859,6 @@ function starLabelSingle(system) {
  * Moons are a second plate. The wheel stays on whichever plate is up.
  */
 export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onSelectMoon, onClear }) {
-  const hazeId = `kuiper-${svgId(useId())}`;
   const shellId = `shell-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
   const [view, setView] = useState(FIT);
@@ -1299,11 +1298,6 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
           onMouseLeave={() => setHoverId(null)}
         >
           <defs>
-            <filter id={hazeId} x="-15%" y="-15%" width="130%" height="130%">
-              <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="noise" />
-              <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
-              <feGaussianBlur stdDeviation="2.1" />
-            </filter>
             <filter id={shellId} x="-20%" y="-20%" width="140%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="noise" />
               <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" />
@@ -1313,7 +1307,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
           <rect data-sky="1" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent" pointerEvents="all" />
           <g key={lunar ? `moons-${moonWorld.id}` : 'system'} className="orrery-plate" transform={plate}>
             {frame.belt && (
-              <g pointerEvents="none" filter={`url(#${hazeId})`}>
+              <g pointerEvents="none">
                 <path
                   d={frame.belt.bandPath}
                   className={frame.belt.narrow ? 'orrery-kuiper orrery-kuiper--narrow' : 'orrery-kuiper'}
@@ -1321,12 +1315,19 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 >
                   <title>Kuiper Belt</title>
                 </path>
-                {(frame.belt.narrow ? [frame.belt.midPath] : [frame.belt.innerPath, frame.belt.outerPath]).map(path => (
-                  <path
-                    key={path}
-                    d={path}
-                    className={frame.belt.narrow ? 'orrery-kuiper-edge orrery-kuiper-edge--narrow' : 'orrery-kuiper-edge'}
-                  />
+                {frame.belt.bodies?.map((body, index) => (
+                  <g key={`kbo-${index}`} transform={`translate(${body.x} ${body.y})`}>
+                    <circle r={body.r} fill={body.fill} opacity={body.opacity} />
+                    {body.ice && (
+                      <circle
+                        r={body.r * 0.32}
+                        cx={-body.r * 0.22}
+                        cy={-body.r * 0.26}
+                        fill="#f4f7f8"
+                        opacity="0.72"
+                      />
+                    )}
+                  </g>
                 ))}
               </g>
             )}
@@ -1605,12 +1606,11 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               <LifeBracket key={`life-${body.id}`} body={body} frame={frame} zoom={view.z} />
             ))}
             {frame.bodies.map(body => {
+              const shown = body.selected || hoverId === body.id;
+              if (!shown) return null;
               const text = body.name || body.label?.text;
               if (!text) return null;
-              const emphasis = body.selected || hoverId === body.id;
-              const close = !!body.moon;
-              const metrics = nameplateMetrics(view.z, emphasis, close);
-              if (!close && metrics.t < 0.34) return null;
+              const metrics = nameplateMetrics(view.z, true, true);
               const box = plateBox(text, metrics);
               const slot = besideBody(body, frame, view.z, box);
               return (
@@ -1619,9 +1619,9 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                   x={slot.x}
                   y={slot.y}
                   zoom={view.z}
-                  fill={emphasis ? C.TEXT : C.TEXT_DIM}
-                  emphasis={emphasis || close}
-                  framed={close || metrics.t > 0.45}
+                  fill={C.TEXT}
+                  emphasis
+                  framed
                 >
                   {text}
                 </NamePlate>
