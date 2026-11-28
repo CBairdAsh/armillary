@@ -1,10 +1,10 @@
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.11.0';
 
 // Shown on the What's New page. Bump APP_VERSION to mark the header button.
 export const RELEASE_NOTES = [
-  { label: 'Sol', detail: 'Generate Sol loads the Sun, the eight planets, the main belt, the Kuiper belt, and the named neighbors. The bodies stay locked.' },
-  { label: 'Names', detail: 'Add Names fills the empty names. A star gets a name. Worlds take that name and a number. Moons take the world and a number. Comets get a name of their own. Species use a different pattern. A name you typed stays.' },
-  { label: 'Shell', detail: 'A rare Dyson sphere, or an abandoned shell, can enclose a long-lived star. It is labeled. The worlds of that star lose its light.' },
+  { label: 'Kuiper', detail: 'The Kuiper belt is a reddish dust cloud. Its name shows when you hover it. Click the belt or its card to bring it forward.' },
+  { label: 'Names', detail: 'A world, moon, or comet name waits until you hover or select it. The star name stays. An unnamed comet shows its catalog slot.' },
+  { label: 'Zones', detail: 'Inner, Habitable, Outer, and Fringe are buttons. Each one lights that band on the chart. The habitable zone stays off until you ask for it. The habitable count matches those worlds. A world card carries its zone color on the left edge.' },
 ];
 
 export const KOFI_URL     = 'https://ko-fi.com/cbash';

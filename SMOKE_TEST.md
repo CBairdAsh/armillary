@@ -9,7 +9,7 @@ npm run dev
 
 Open the app in your browser. Keep DevTools (F12) → **Console** open; there should be no red errors during these steps.
 
-**Current target:** v1.10.0 (Sol catalog, name fill, Dyson shell)
+**Current target:** v1.11.0 (Kuiper dust, quiet names, zone buttons)
 
 See [Phase 2 checks](#phase-2-checks-v130) below.
 
@@ -177,7 +177,7 @@ Ready to commit/push/deploy when all are true:
 
 | # | Action | Expected |
 |---|--------|----------|
-| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.10.0 |
+| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.11.0 |
 | P2-2 | Enter seed `test-alpha` → **From seed** twice (same star count) | Same stars/worlds layout both times |
 | P2-2b | **⚡ Generate New** twice (seed field empty or filled) | **Different** systems each time |
 | P2-2c | **↻ Redraw Free** with nothing locked | System changes each click |
@@ -246,12 +246,20 @@ Ready to commit/push/deploy when all are true:
 | S-3 | **Generate New**, then **Add Names** | Empty star, world, moon, comet, and species fields fill. A name you typed first stays |
 | S-4 | A system whose overview mentions a Dyson sphere or an abandoned shell | The orrery shows a labeled ring around the star. World cards say NO STARLIGHT |
 
-## v1.9 notes page
+## v1.11 Kuiper, names, zones
+
+| # | Action | Expected |
+|---|--------|----------|
+| Z-1 | Open a system | The orrery has no habitable band until **HABITABLE** is pressed. Pressing it again clears the band |
+| Z-2 | **INNER**, **OUTER**, or **FRINGE** | That band lights in its own color. The matching world cards carry that color on the left edge |
+| Z-3 | Hover a comet, or the Kuiper belt | The name shows. It is gone when the pointer leaves |
+
+## v1.11 notes page
 
 | # | Action | Expected |
 |---|--------|----------|
 | U-1 | First visit this version, after boot | Nothing covers the system. The header has **WHAT'S NEW** with a gold mark |
-| U-2 | **WHAT'S NEW** | A page names **v1.10.0** and Sol, Names, and Shell. The page ends with the Ko-fi line and the Kummer Wolfe links |
+| U-2 | **WHAT'S NEW** | A page names **v1.11.0** and Kuiper, Names, and Zones. The page ends with the Ko-fi line and the Kummer Wolfe links |
 | U-3 | **SYSTEM**, then reload | The gold mark stays off |
 
 ---
