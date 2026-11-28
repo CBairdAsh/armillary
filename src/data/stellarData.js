@@ -438,8 +438,11 @@ export const PULSAR_PLANET_CHANCE = 0.65;
 export const CIRCUMBINARY_CHANCE = 0.25; // 25% chance per binary/triple system
 
 // ─── TEMPERATURE (orbital distance + luminosity) ─────────────────────────────
-// Stefan-Boltzmann–inspired: equilibrium temp scales as L^0.25 / AU^0.5
-// ~15°C reference at habitable-zone center for solar luminosity
+// Distance from the habitable-zone center sets the temperature. The zone
+// already sits at sqrt(L), so the center is the 15°C reference for every
+// star. Folding L in a second time made dim stars too cold and bright
+// stars too hot, and the habitability check then rejected worlds the
+// zone had already accepted.
 export function estimateTemperature(worldType, zone, luminosity, orbitalAU = null, hz = null) {
   const modByType = {
     'Desert':         +30,
@@ -456,10 +459,9 @@ export function estimateTemperature(worldType, zone, luminosity, orbitalAU = nul
 
   let base;
   if (orbitalAU != null && hz && hz.inner > 0) {
-    const au       = Math.max(orbitalAU, 0.02);
+    const au = Math.max(orbitalAU, 0.02);
     const hzCenter = (hz.inner + hz.outer) / 2;
-    const l        = luminosity || 1;
-    base = 15 + 90 * (Math.pow(l, 0.25) * Math.pow(hzCenter / au, 0.5) - 1);
+    base = 15 + 90 * (Math.sqrt(hzCenter / au) - 1);
   } else {
     const baseByZone = {
       INNER: 200, HABITABLE: 15, OUTER: -80, FRINGE: -180,

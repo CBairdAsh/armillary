@@ -1395,6 +1395,16 @@ function joinWorldNames(names) {
 }
 
 /**
+ * Worlds that can hold life. The system chart marks each one. A moon's
+ * own life stays on that moon and is not added here.
+ * @param {{ worlds?: Array }} system
+ * @returns {number}
+ */
+export function habitableCount(system) {
+  return (system?.worlds || []).filter(world => world.isHabitable).length;
+}
+
+/**
  * One relation among every world that has a living people. Null when fewer
  * than two such worlds exist. Tech and disposition already on those species
  * decide it. A moon's people stay with their world and do not open a line.

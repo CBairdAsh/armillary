@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { generateSystem, redrawSystem, redrawStar, redrawWorld, crushWorld, ejectWorld, destroyBelt, insertWorld, insertionSlots, ejectionLifeFate, regenerateSpeciesForWorld, regenerateMoonSpecies, generateTextSummary, generateRoguePlanetSystem, worldYearLabel, worldSpinLabel, worldRuins, formatSeparation, livingWorldsRelation, worldOrbitLabel, orbitCrossingNote, diskTiltLabel, outerBeltLabel, kuiperBeltCard, dysonLabel } from './data/generator.js';
+import { generateSystem, redrawSystem, redrawStar, redrawWorld, crushWorld, ejectWorld, destroyBelt, insertWorld, insertionSlots, ejectionLifeFate, regenerateSpeciesForWorld, regenerateMoonSpecies, generateTextSummary, generateRoguePlanetSystem, worldYearLabel, worldSpinLabel, worldRuins, formatSeparation, livingWorldsRelation, worldOrbitLabel, orbitCrossingNote, diskTiltLabel, outerBeltLabel, kuiperBeltCard, dysonLabel, habitableCount } from './data/generator.js';
 import { generateSolSystem } from './data/sol.js';
 import { fillEmptyNames } from './data/names.js';
 import { serializeSystemExport, parseImportedJson, archiveEntryMatchesQuery } from './data/importExport.js';
@@ -981,7 +981,7 @@ function KuiperCard({ belt, selected = false, onSelect }) {
 // ─── SYSTEM OVERVIEW ─────────────────────────────────────────────────────────
 function SystemOverview({ system, isNeighbor, onBack, onRename }) {
   const [copied, setCopied] = useState(null);
-  const habitable    = system.worlds.filter(w => w.isHabitable).length;
+  const habitable    = habitableCount(system);
   const totalSpecies = sapientCount(system);
   const relation     = livingWorldsRelation(system);
   const diskTilt     = diskTiltLabel(system);
@@ -1257,7 +1257,7 @@ function buildSummary(system) {
   return {
     stars:         system.stars.map(s => ({ spectralClass: s.spectralClass, color: s.color })),
     worldCount:    system.worlds.length,
-    habitableCount: system.worlds.filter(w => w.isHabitable).length,
+    habitableCount: habitableCount(system),
     speciesCount:  sapientCount(system),
     seed:          system.seed || null,
   };
