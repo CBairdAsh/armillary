@@ -716,6 +716,31 @@ input, button, select, textarea {
   stroke-width: 22;
 }
 
+.orrery-shell-glow {
+  fill: none;
+  stroke: #ffb56a;
+  stroke-width: 28;
+  stroke-opacity: 0.8;
+}
+
+.orrery-shell-glow--abandoned {
+  stroke: #a86852;
+  stroke-opacity: 0.55;
+}
+
+.orrery-shell {
+  fill: none;
+  stroke: #ffe0b0;
+  stroke-width: 1.6;
+  stroke-opacity: 0.95;
+}
+
+.orrery-shell--abandoned {
+  stroke: #d8b0a0;
+  stroke-opacity: 0.8;
+  stroke-dasharray: 18 14;
+}
+
 .orrery--selected .orrery-ring {
   opacity: 0.45;
 }

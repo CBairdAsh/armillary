@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { generateSystem, redrawSystem, redrawStar, redrawWorld, crushWorld, ejectWorld, destroyBelt, insertWorld, insertionSlots, ejectionLifeFate, regenerateSpeciesForWorld, regenerateMoonSpecies, generateTextSummary, generateRoguePlanetSystem, worldYearLabel, worldSpinLabel, worldRuins, formatSeparation, livingWorldsRelation, worldOrbitLabel, orbitCrossingNote, diskTiltLabel, outerBeltLabel, kuiperBeltCard } from './data/generator.js';
+import { generateSystem, redrawSystem, redrawStar, redrawWorld, crushWorld, ejectWorld, destroyBelt, insertWorld, insertionSlots, ejectionLifeFate, regenerateSpeciesForWorld, regenerateMoonSpecies, generateTextSummary, generateRoguePlanetSystem, worldYearLabel, worldSpinLabel, worldRuins, formatSeparation, livingWorldsRelation, worldOrbitLabel, orbitCrossingNote, diskTiltLabel, outerBeltLabel, kuiperBeltCard, dysonLabel } from './data/generator.js';
+import { generateSolSystem } from './data/sol.js';
+import { fillEmptyNames } from './data/names.js';
 import { serializeSystemExport, parseImportedJson, archiveEntryMatchesQuery } from './data/importExport.js';
 import { buildSeedShareUrl } from './data/rng.js';
 import { SPECTRAL_CLASSES, WORLD_TYPES, ORBITAL_ZONES } from './data/stellarData.js';
@@ -303,6 +305,7 @@ function NeighborhoodCard({ neighborhood, ejected = [], onLock, onRedraw, onNavi
                 <span style={{ fontSize: 13, color: C.TEXT_DIM }}>{n.distance} ly</span>
                 {isStar ? (
                   <span style={{ fontSize: 13, color: displayColor }}>
+                    {n.name && <span style={{ color: C.TEXT, marginRight: 6 }}>{n.name}</span>}
                     {displayClass}
                     {redrawn && <span style={{ fontSize: 10, color: displayColor + '88', marginLeft: 4 }}>(*{n.spectralClass})</span>}
                   </span>
@@ -323,6 +326,9 @@ function NeighborhoodCard({ neighborhood, ejected = [], onLock, onRedraw, onNavi
           <span className="hint">
             Click stars to explore · Rogue planets navigable · Ejected worlds stay in this list · Opened neighbors stay with this system · Nebulae and black holes show info
           </span>
+          {neighborhood.note && (
+            <span className="hint">{neighborhood.note}</span>
+          )}
           {Object.keys(exploredSystems).length > 0 && (
             <span style={{ fontSize: 10, color: C.TEXT_FAINT }}>
               * indicates original listed star type differs from explored system
@@ -335,7 +341,7 @@ function NeighborhoodCard({ neighborhood, ejected = [], onLock, onRedraw, onNavi
 }
 
 // ─── STAR CARD ────────────────────────────────────────────────────────────────
-function StarCard({ star, label, onLock, onRedraw }) {
+function StarCard({ star, label, dyson = null, onLock, onRedraw, onRename }) {
   const locked = star.locked;
   return (
     <div className="star-card" style={{ ...cardStyle(locked, star.color), flex: 1, minWidth: 220 }}>
@@ -353,6 +359,19 @@ function StarCard({ star, label, onLock, onRedraw }) {
           <div>
             <div style={{ fontSize: 22, color: star.color, letterSpacing: 2, lineHeight: 1 }}>{star.spectralClass}</div>
             <div style={{ fontSize: 13, color: C.TEXT_DIM, marginTop: 2 }}>{star.description}</div>
+            <div style={{ marginTop: 6 }}>
+              <EditableName
+                value={star.name || ''}
+                placeholder="STAR NAME..."
+                emptyText="✎ name"
+                onCommit={onRename}
+                color={star.color}
+                emptyColor={C.TEXT_DIM}
+                fontSize={star.name ? 16 : 12}
+                letterSpacing={2}
+                quiet={!star.name}
+              />
+            </div>
           </div>
         </div>
         <DataRow label="Luminosity" value={`${star.luminosity} L☉`}         color={C.STAR_G}/>
@@ -366,6 +385,16 @@ function StarCard({ star, label, onLock, onRedraw }) {
           </div>
         )}
         {star.exotic && <div style={{ marginTop: 8 }}><Tag color={C.EXOTIC}>EXOTIC TYPE</Tag></div>}
+        {dyson && (
+          <div style={{ marginTop: 8 }}>
+            <Tag color={C.EXOTIC}>{dyson.label.toUpperCase()}</Tag>
+            <div className="hint" style={{ marginTop: 6, lineHeight: 1.6 }}>
+              {dyson.state === 'abandoned'
+                ? `An abandoned shell at ${dyson.radiusAU} AU. The starlight stops there.`
+                : `A shell at ${dyson.radiusAU} AU. The starlight stops there.`}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -440,7 +469,7 @@ function InsertSlot({ slot, armed, onArm, onConfirm, onCancel }) {
   );
 }
 
-function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRenameSpecies, onGenerateSpecies }) {
+function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRename, onRenameSpecies, onGenerateSpecies }) {
   const species = moon.species || [];
   return (
     <div
@@ -455,6 +484,17 @@ function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRenameSpec
     >
       <div className="moon-life-head">
         <Label color={C.HABITABLE}>Moon {moon.index + 1} · {moon.type}</Label>
+        <EditableName
+          value={moon.name || ''}
+          placeholder="MOON NAME..."
+          emptyText="✎ name"
+          onCommit={onRename}
+          color={C.TEXT}
+          emptyColor={C.TEXT_DIM}
+          fontSize={13}
+          letterSpacing={1}
+          quiet={!moon.name}
+        />
         {moon.canSupportLife && !unbound && (
           <button type="button" onClick={onGenerateSpecies} style={navBtn(false, C.HABITABLE, true)}>↻ Regen Species</button>
         )}
@@ -485,7 +525,7 @@ function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRenameSpec
   );
 }
 
-function WorldCard({ world, index, worlds = [], stars = [], separation = null, selected = false, focusedMoonId = null, onSelect, onSelectMoon, onLock, onRedraw, onRename, onRenameSpecies, onGenerateSpecies, onGenerateMoonSpecies, canRestructure = false, unbound = false, pendingKind = null, onArmEdit, onConfirmCrush, onConfirmEject, onConfirmDestroy, onCancelEdit }) {
+function WorldCard({ world, index, worlds = [], stars = [], separation = null, selected = false, focusedMoonId = null, onSelect, onSelectMoon, onLock, onRedraw, onRename, onRenameMoon, onRenameSpecies, onGenerateSpecies, onGenerateMoonSpecies, canRestructure = false, unbound = false, pendingKind = null, onArmEdit, onConfirmCrush, onConfirmEject, onConfirmDestroy, onCancelEdit }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!focusedMoonId) return undefined;
@@ -554,6 +594,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
             {world.worldType === 'Pulsar Planet' && world.orbitalAU > 0 && <Tag color={C.STAR_NS}>★ PULSAR ORBIT</Tag>}
             {world.debris         && <Tag color={zoneColor}>DEBRIS · {world.debris.toUpperCase()}</Tag>}
             {world.isHabitable    && <Tag color={C.HABITABLE}>★ HABITABLE</Tag>}
+            {world.starlight === false && <Tag color={C.COLD}>NO STARLIGHT</Tag>}
             {world.tidallyLocked  && <Tag color={C.COLD}>⟳ TIDALLY LOCKED</Tag>}
             {world.tidalResonance && <Tag color={C.COLD}>⟳ RESONANCE</Tag>}
             {world.biosignature   && <Tag color={world.biosignature.color}>🔬 {world.biosignature.shortLabel}</Tag>}
@@ -631,7 +672,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                 role="button"
                 tabIndex={0}
                 aria-pressed={moon.id === focusedMoonId}
-                aria-label={`Moon ${moon.index + 1}, ${moon.type}. Show it on the orrery.`}
+                aria-label={`${moon.name || `Moon ${moon.index + 1}`}, ${moon.type}. Show it on the orrery.`}
                 onClick={event => {
                   event.stopPropagation();
                   onSelectMoon?.(world.id, moon.id);
@@ -643,7 +684,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                   onSelectMoon?.(world.id, moon.id);
                 }}
               >
-                MOON {moon.index + 1} · {moon.type} · <span style={{ color: C.HABITABLE }}>{moon.biosphere.label}</span>
+                {moon.name || `MOON ${moon.index + 1}`} · {moon.type} · <span style={{ color: C.HABITABLE }}>{moon.biosphere.label}</span>
               </div>
             ))}
           </div>
@@ -758,7 +799,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                             role="button"
                             tabIndex={0}
                             aria-pressed={moon.id === focusedMoonId}
-                            aria-label={`Moon ${moon.index + 1}, ${moon.type}. Show it on the orrery.`}
+                            aria-label={`${moon.name || `Moon ${moon.index + 1}`}, ${moon.type}. Show it on the orrery.`}
                             onClick={event => {
                               event.stopPropagation();
                               onSelectMoon?.(world.id, moon.id);
@@ -771,6 +812,17 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                             }}
                           >
                             <span style={{ fontSize: 12, color: C.TEXT_FAINT }}>M{moon.index + 1}</span>
+                            <EditableName
+                              value={moon.name || ''}
+                              placeholder="MOON NAME..."
+                              emptyText="✎ name"
+                              onCommit={name => onRenameMoon?.(world.id, moon.id, name)}
+                              color={C.TEXT}
+                              emptyColor={C.TEXT_DIM}
+                              fontSize={12}
+                              letterSpacing={1}
+                              quiet={!moon.name}
+                            />
                             <Tag color={C.TEXT_DIM}>{moon.type}</Tag>
                             <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moon.description}</span>
                           </div>
@@ -793,6 +845,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                             unbound={unbound}
                             selected={moon.id === focusedMoonId}
                             onSelect={() => onSelectMoon?.(world.id, moon.id)}
+                            onRename={name => onRenameMoon?.(world.id, moon.id, name)}
                             onRenameSpecies={(speciesId, name) => onRenameSpecies(world.id, speciesId, name)}
                             onGenerateSpecies={() => onGenerateMoonSpecies(world.id, moon.id)}
                           />
@@ -1012,6 +1065,9 @@ function SystemOverview({ system, isNeighbor, onBack, onRename }) {
       )}
       {outerBelt && (
         <p className="body-text" style={{ margin: '12px 0 0' }}>{outerBelt}</p>
+      )}
+      {dysonLabel(system) && (
+        <p className="body-text" style={{ margin: '12px 0 0' }}>{dysonLabel(system)}</p>
       )}
     </div>
   );
@@ -1333,6 +1389,19 @@ export default function App() {
     clearPendingEdits();
   };
 
+  const handleSol = () => {
+    const s = generateSolSystem();
+    setSystem(s);
+    setStarCount(1);
+    setSeedInput('');
+    saveSystem(s);
+    setActiveNeighborId(null);
+    setNeighborSystems({});
+    clearPendingEdits();
+  };
+
+  const handleName = () => updateActive(fillEmptyNames(active));
+
   const handleGenerateFromSeed = () => {
     const trimmed = seedInput.trim();
     if (!trimmed) return;
@@ -1446,6 +1515,23 @@ export default function App() {
     updateActive({
       ...active,
       worlds: active.worlds.map(world => world.id === id ? { ...world, name } : world),
+    });
+  }, [active, updateActive]);
+
+  const handleRenameStar = useCallback((id, name) => {
+    updateActive({
+      ...active,
+      stars: active.stars.map(star => star.id === id ? { ...star, name } : star),
+    });
+  }, [active, updateActive]);
+
+  const handleRenameMoon = useCallback((worldId, moonId, name) => {
+    updateActive({
+      ...active,
+      worlds: active.worlds.map(world => world.id === worldId ? {
+        ...world,
+        moons: (world.moons || []).map(moon => moon.id === moonId ? { ...moon, name } : moon),
+      } : world),
     });
   }, [active, updateActive]);
 
@@ -1595,6 +1681,24 @@ export default function App() {
             )}
             <div style={{ flex: 1 }}/>
             {!isNeighbor && <button onClick={handleGenerate} style={{ ...navBtn(false, C.HABITABLE), fontWeight: 700 }}>⚡ Generate New</button>}
+            {!isNeighbor && (
+              <button
+                type="button"
+                onClick={handleSol}
+                style={navBtn(false, C.STAR_G || C.PRIMARY)}
+                title="Load the Sun, the planets, the belts, and the named neighbors. The bodies stay locked."
+              >
+                Sol
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleName}
+              style={navBtn(false, C.PRIMARY, true)}
+              title="Fill empty names. The star names the worlds. Species use their own pattern."
+            >
+              Name
+            </button>
             {!active.isRoguePlanet && <button onClick={handleRedraw} style={navBtn(false, C.PRIMARY)}>↻ Redraw Free</button>}
             <button onClick={handleUnlockAll}       style={navBtn(false, C.TEXT_DIM, true)}>⊘ Unlock All</button>
             <button onClick={handleSaveToArchive}   style={navBtn(false, C.EXOTIC)}>↓ Save System</button>
@@ -1670,7 +1774,15 @@ export default function App() {
                 </div>
                 <div className="sheet-stars flex-wrap" style={{ gap: 10, marginTop: 10 }}>
                   {active.stars.map((star, i) => (
-                    <StarCard key={star.id} star={star} label={starLabels[i]} onLock={handleLockStar} onRedraw={() => handleRedrawStar(star.id)}/>
+                    <StarCard
+                      key={star.id}
+                      star={star}
+                      label={starLabels[i]}
+                      dyson={i === 0 ? active.dyson : null}
+                      onLock={handleLockStar}
+                      onRedraw={() => handleRedrawStar(star.id)}
+                      onRename={name => handleRenameStar(star.id, name)}
+                    />
                   ))}
                 </div>
               </>
@@ -1748,6 +1860,7 @@ export default function App() {
                         onLock={handleLockWorld}
                         onRedraw={() => handleRedrawWorld(world.id)}
                         onRename={handleRenameWorld}
+                        onRenameMoon={handleRenameMoon}
                         onRenameSpecies={handleRenameSpecies}
                         onGenerateSpecies={handleSpecies}
                         onGenerateMoonSpecies={handleMoonSpecies}
@@ -1783,6 +1896,7 @@ export default function App() {
                 {active.comets.map((c, i) => (
                   <div key={c.id} className="flex-row flex-wrap" style={{ gap: 12, background: C.PANEL, border: `1px solid ${C.COLD}33`, borderRadius: 4, padding: '8px 14px' }}>
                     <span style={{ fontSize: 11, color: C.TEXT_FAINT }}>[C{i + 1}]</span>
+                    {c.name && <span style={{ fontSize: 13, color: C.TEXT, letterSpacing: 1 }}>{c.name}</span>}
                     <Tag color={C.COLD}>{c.composition}</Tag>
                     <Tag color={C.TEXT_DIM}>{c.periodType}</Tag>
                     <span style={{ fontSize: 12, color: C.TEXT }}>{c.period} yr period</span>

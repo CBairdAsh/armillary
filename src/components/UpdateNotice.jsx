@@ -29,7 +29,7 @@ export default function UpdateNotice({ onBack }) {
         v{APP_VERSION}
       </div>
       <p style={{ margin: '0 0 14px', color: C.TEXT, fontSize: 13, lineHeight: 1.6 }}>
-        Click a world on the chart and its card answers. The outer belt is a faded cloud.
+        Sol is the system you already know. Name fills the blanks. A rare shell can close over a star.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
         {RELEASE_NOTES.map(note => (

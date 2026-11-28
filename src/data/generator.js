@@ -907,6 +907,106 @@ function generateNeighborhood() {
   };
 }
 
+// A shell belongs to one long-lived star and a civilization that could
+// build it, or to the ruins of one. O and B stars die too soon. A remnant
+// and a brown dwarf are not this object. A few percent of the systems
+// that qualify get one. The shell takes the starlight. Every world of
+// that star goes dark. Chemosynthetic life in a dark ocean can continue.
+const SHELL_STARS = new Set(['A', 'F', 'G', 'K', 'M']);
+const SHELL_TECH = new Set(['Stellar', 'Post-Scarcity', 'Transcendent']);
+const SHELL_RUIN = new Set(['Stellar', 'Post-Scarcity']);
+const SHELL_CHANCE = 0.04;
+
+function shellRecord(star, state) {
+  const radius = Math.sqrt(Math.max(star.luminosity, 0.0001));
+  return {
+    state,
+    radiusAU: round2(Math.max(0.05, radius)),
+    label: state === 'abandoned' ? 'Abandoned Shell' : 'Dyson Sphere',
+  };
+}
+
+function livingShellBuilders(worlds) {
+  return worlds.some(world => (
+    (world.species || []).some(species => SHELL_TECH.has(species.tech))
+    || (world.moons || []).some(moon => (moon.species || []).some(species => SHELL_TECH.has(species.tech)))
+  ));
+}
+
+function ruinedShellBuilders(worlds) {
+  return worlds.some(world => SHELL_RUIN.has(world.ruins?.tech));
+}
+
+function maybeAssignDyson(stars, worlds) {
+  if (stars.length !== 1) return null;
+  const star = stars[0];
+  if (!star || !SHELL_STARS.has(star.spectralClass)) return null;
+  if (livingShellBuilders(worlds)) {
+    return getRandom() < SHELL_CHANCE ? shellRecord(star, 'inhabited') : null;
+  }
+  if (ruinedShellBuilders(worlds) && getRandom() < SHELL_CHANCE) {
+    return shellRecord(star, 'abandoned');
+  }
+  return null;
+}
+
+function shadowMoon(moon) {
+  const species = moon.species || [];
+  const keeps = moonKeepsDarkOcean(moon);
+  const survivors = keeps ? species.filter(entry => entry.origin === CHEMOSYNTHETIC_ORIGIN) : [];
+  const note = 'The shell takes the starlight.';
+  let biosphere = moon.biosphere;
+  if (keeps) biosphere = tidalMoonBiosphere(survivors.length ? 'complex' : 'microbial');
+  else if (species.length || moon.biosphere) biosphere = null;
+  return {
+    ...moon,
+    canSupportLife: keeps,
+    species: survivors,
+    biosphere,
+    lifeNote: [moon.lifeNote, note].filter(Boolean).join(' '),
+  };
+}
+
+function shadowWorld(world) {
+  const fate = ejectionLifeFate(world);
+  const hadSpecies = (world.species || []).length > 0;
+  const species = fate.survivors;
+  let ruins = world.ruins || null;
+  let note = 'The shell takes the starlight. This world is in the dark.';
+  if (hadSpecies && species.length && fate.lostCount > 0) {
+    note = 'The shell takes the starlight. Chemosynthetic life continues in the dark. Sunlight-dependent life does not.';
+  } else if (hadSpecies && species.length) {
+    note = 'The shell takes the starlight. Chemosynthetic life continues in the dark.';
+  } else if (hadSpecies) {
+    const fallen = ruinsFromLostCivilization(world.species);
+    ruins = {
+      ...fallen,
+      cause: 'Loss of starlight',
+      causeDesc: 'A shell around the star cut off the light. The biosphere that needed the star died, and its civilization remains as ruins.',
+      ageDesc: 'The collapse is the shell. Structures are intact.',
+    };
+    note = 'The shell takes the starlight. The biosphere died. The civilization remains as ruins.';
+  }
+  const giant = world.worldType === 'Gas Giant' || world.worldType === 'Ice Giant' || world.worldType === 'Gas Dwarf';
+  const darkOcean = darkOceanKind(world);
+  let biosphere = world.biosphere;
+  if (!species.length && biosphere && biosphere.metabolism !== 'chemotrophic' && !darkOcean) {
+    biosphere = { complexity: 'none', metabolism: null, cover: null, label: 'No life' };
+  }
+  return {
+    ...world,
+    species,
+    ruins: species.length ? null : ruins,
+    moons: (world.moons || []).map(shadowMoon),
+    isHabitable: false,
+    starlight: false,
+    biosignature: null,
+    biosphere,
+    temperature: giant ? world.temperature : Math.min(world.temperature, -150),
+    worldNotes: [world.worldNotes, note].filter(Boolean).join(' '),
+  };
+}
+
 // ─── FULL SYSTEM GENERATION ───────────────────────────────────────────────────
 function generateSystemCore({ starCount = 1, locked = {}, primarySpectralClass = null } = {}) {
   // Neighborhood
@@ -973,6 +1073,13 @@ function generateSystemCore({ starCount = 1, locked = {}, primarySpectralClass =
   // Generate comets
   const comets = generateComets();
 
+  // The shell is rolled after life, so the civilization has to exist first.
+  // A locked card is left as the user saved it.
+  const dyson = maybeAssignDyson(stars, allWorlds);
+  const placedWorlds = dyson
+    ? allWorlds.map(world => (world.locked ? world : shadowWorld(world)))
+    : allWorlds;
+
   return {
     id:           crypto.randomUUID(),
     timestamp:    Date.now(),
@@ -980,9 +1087,10 @@ function generateSystemCore({ starCount = 1, locked = {}, primarySpectralClass =
     stars,
     hz:           combinedHZ,
     worldCount,
-    worlds:       allWorlds,
+    worlds:       placedWorlds,
     comets,
     separation,
+    dyson,
   };
 }
 
@@ -1053,6 +1161,12 @@ export function redrawSystem(existingSystem, { redrawnStarCount } = {}) {
     name:    existingSystem.name,
     id:      existingSystem.id,
     ejected: existingSystem.ejected,
+    // Sol is a catalog. A redraw keeps the shell off and the comets put.
+    ...(existingSystem.catalog ? {
+      catalog: existingSystem.catalog,
+      dyson: existingSystem.dyson || null,
+      comets: existingSystem.comets,
+    } : {}),
     // An opened neighbor belongs to a star still in the list. A new
     // neighborhood has new ids, so those opened systems are dropped.
     // A locked neighborhood keeps its ids, and the opened systems stay.
@@ -2040,6 +2154,21 @@ export function kuiperBeltCard(system) {
   return { span, detail, stirred: belt.stirred, dust: belt.dust };
 }
 
+/**
+ * One sentence for a shell around the star. Null when the system has none.
+ * @param {object} system
+ * @returns {string|null}
+ */
+export function dysonLabel(system) {
+  const shell = system?.dyson;
+  if (!shell) return null;
+  const place = `${shell.radiusAU} AU`;
+  if (shell.state === 'abandoned') {
+    return `An abandoned shell encloses the star at ${place}. The starlight stops there. The worlds are in the dark.`;
+  }
+  return `A Dyson sphere encloses the star at ${place}. The starlight stops there. The worlds are in the dark.`;
+}
+
 // ─── TEXT EXPORT ──────────────────────────────────────────────────────────────
 export function generateTextSummary(system) {
   const lines = [];
@@ -2062,8 +2191,9 @@ export function generateTextSummary(system) {
   lines.push(`Density: ${neighborhood.density} — ${neighborhood.densityDesc}`);
   lines.push(`Nearby Objects: ${neighborhood.neighbors.length}`);
   neighborhood.neighbors.forEach(n => {
-    if (n.objectType === 'Star') {
-      lines.push(`  ${n.distance} ly — ${n.spectralClass} (${n.description})`);
+    if (n.objectType === 'Star' || !n.objectType) {
+      const named = n.name ? `${n.name} — ` : '';
+      lines.push(`  ${n.distance} ly — ${named}${n.spectralClass} (${n.description})`);
     } else if (n.objectType === 'Nebula') {
       lines.push(`  ${n.distance} ly — ${n.label} (${n.size} ly diameter)`);
     } else if (n.objectType === 'Rogue Planet') {
@@ -2110,7 +2240,8 @@ export function generateTextSummary(system) {
     lines.push('PRIMARY SYSTEM');
     stars.forEach((star, i) => {
       const label = stars.length > 1 ? `Star ${String.fromCharCode(65 + i)}` : 'Primary Star';
-      lines.push(`${label}: ${star.spectralClass}-type (${star.description})`);
+      const named = star.name ? `${star.name} — ` : '';
+      lines.push(`${label}: ${named}${star.spectralClass}-type (${star.description})`);
       lines.push(`  Luminosity: ${star.luminosity} L☉  |  Mass: ${star.mass} M☉  |  Age: ${star.age} Gyr`);
     });
     for (const line of formatSeparation(system.separation)) lines.push(line);
@@ -2125,6 +2256,8 @@ export function generateTextSummary(system) {
   if (tilt) lines.push(tilt);
   const belt = outerBeltLabel(system);
   if (belt) lines.push(belt);
+  const shell = dysonLabel(system);
+  if (shell) lines.push(shell);
   lines.push('');
 
   // Comets
@@ -2160,7 +2293,8 @@ export function generateTextSummary(system) {
     if (world.isHabitable)    lines.push(`  ★ HABITABLE`);
     if (world.biosphere?.label) lines.push(`  BIOSPHERE: ${world.biosphere.label}`);
     if (world.biosignature)   lines.push(`  🔬 BIOSIGNATURE: ${world.biosignature.label} (${world.biosignature.confidence})`);
-    if (world.moons.length)   lines.push(`  Moons: ${world.moons.length} (${world.moons.map(m => m.type).join(', ')})`);
+    if (world.starlight === false) lines.push(`  The shell takes the starlight. This world is in the dark.`);
+    if (world.moons.length)   lines.push(`  Moons: ${world.moons.length} (${world.moons.map(m => m.name || m.type).join(', ')})`);
     for (const moon of world.moons) {
       if (!moon.biosphere?.label) continue;
       lines.push(`  MOON ${moon.index + 1} · ${moon.type} · ${moon.biosphere.label}`);

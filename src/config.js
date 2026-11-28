@@ -1,11 +1,10 @@
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.10.0';
 
 // Shown on the What's New page. Bump APP_VERSION to mark the header button.
 export const RELEASE_NOTES = [
-  { label: 'Notes', detail: 'What\'s new is a page. The header button opens it. It does not cover the system.' },
-  { label: 'Cards', detail: 'Click a world on the orrery and its card scrolls into view. The card lights with a frame, whether you chose it on the chart or on the card.' },
-  { label: 'Names', detail: 'A moon\'s name sits in a readout beside the moon, to the right or below it. A world brought close uses the same frame.' },
-  { label: 'Kuiper', detail: 'The outer belt is a faded red cloud, labeled Kuiper Belt.' },
+  { label: 'Sol', detail: 'Sol loads the Sun, the eight planets, the main belt, the Kuiper belt, and the named neighbors. The bodies stay locked.' },
+  { label: 'Names', detail: 'Name fills the empty names. A star gets a name. Worlds take that name and a number. Moons take the world and a number. Species use a different pattern. A name you typed stays.' },
+  { label: 'Shell', detail: 'A rare Dyson sphere, or an abandoned shell, can enclose a long-lived star. It is labeled. The worlds of that star lose its light.' },
 ];
 
 export const KOFI_URL     = 'https://ko-fi.com/cbash';

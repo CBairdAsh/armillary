@@ -848,7 +848,8 @@ function starLabelPoint(star, cx) {
 }
 
 function starLabelSingle(system) {
-  return system.stars?.[0]?.spectralClass || '';
+  const star = system.stars?.[0];
+  return star?.name || star?.spectralClass || '';
 }
 
 /**
@@ -859,6 +860,7 @@ function starLabelSingle(system) {
  */
 export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onSelectMoon, onClear }) {
   const hazeId = `kuiper-${svgId(useId())}`;
+  const shellId = `shell-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
   const [view, setView] = useState(FIT);
   const [dragging, setDragging] = useState(false);
@@ -1302,6 +1304,11 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
               <feGaussianBlur stdDeviation="2.1" />
             </filter>
+            <filter id={shellId} x="-20%" y="-20%" width="140%" height="140%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" />
+              <feGaussianBlur stdDeviation="1.4" />
+            </filter>
           </defs>
           <rect data-sky="1" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent" pointerEvents="all" />
           <g key={lunar ? `moons-${moonWorld.id}` : 'system'} className="orrery-plate" transform={plate}>
@@ -1321,6 +1328,21 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                     className={frame.belt.narrow ? 'orrery-kuiper-edge orrery-kuiper-edge--narrow' : 'orrery-kuiper-edge'}
                   />
                 ))}
+              </g>
+            )}
+            {frame.shell && (
+              <g pointerEvents="none">
+                <path
+                  d={frame.shell.path}
+                  className={frame.shell.state === 'abandoned' ? 'orrery-shell-glow orrery-shell-glow--abandoned' : 'orrery-shell-glow'}
+                  filter={`url(#${shellId})`}
+                >
+                  <title>{frame.shell.label.text}</title>
+                </path>
+                <path
+                  d={frame.shell.path}
+                  className={frame.shell.state === 'abandoned' ? 'orrery-shell orrery-shell--abandoned' : 'orrery-shell'}
+                />
               </g>
             )}
             {frame.hz && (
@@ -1440,6 +1462,31 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               </g>
             )}
             {frame.stars.map(star => {
+              const text = star.name || (frame.stars.length > 1 ? star.label : starLabelSingle(system));
+              if (star.name) {
+                const metrics = nameplateMetrics(view.z, true, true);
+                const box = plateBox(text, metrics);
+                const halfW = box.boxW / 2 / view.z;
+                const halfH = box.boxH / 2 / view.z;
+                const centered = star.ringR === 0 && Math.abs(star.x - frame.cx) < 1;
+                const x = centered
+                  ? star.x
+                  : star.x + (star.x >= frame.cx ? star.r + 10 + halfW : -(star.r + 10 + halfW));
+                const y = centered ? star.y + star.r + 10 + halfH : star.y;
+                return (
+                  <NamePlate
+                    key={`star-label-${star.label}`}
+                    x={x}
+                    y={y}
+                    zoom={view.z}
+                    fill={C.TEXT}
+                    emphasis
+                    framed
+                  >
+                    {text}
+                  </NamePlate>
+                );
+              }
               const label = starLabelPoint(star, frame.cx);
               return (
                 <PlateText
@@ -1450,7 +1497,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                   anchor={label.anchor}
                   fill={C.TEXT_DIM}
                 >
-                  {frame.stars.length > 1 ? star.label : starLabelSingle(system)}
+                  {text}
                 </PlateText>
               );
             })}
@@ -1463,6 +1510,17 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 framed
               >
                 {frame.belt.label.text}
+              </NamePlate>
+            )}
+            {frame.shell?.label && (
+              <NamePlate
+                x={frame.shell.label.x}
+                y={frame.shell.label.y}
+                zoom={view.z}
+                fill={frame.shell.state === 'abandoned' ? '#c8b2a4' : '#f0d2a8'}
+                framed
+              >
+                {frame.shell.label.text}
               </NamePlate>
             )}
             {frame.hz?.labels.map(label => (
@@ -1498,11 +1556,11 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
             {frame.bodies.map(body => {
               const world = worlds.find(item => item.id === body.id);
               const name = body.moon
-                ? `M${body.index + 1} ${body.moonType}`
+                ? (body.name || `M${body.index + 1} ${body.moonType}`)
                 : (world?.name || body.worldType);
               const detail = body.moon
                 ? (body.habitable ? ', life-bearing' : '')
-                : `, ${body.au} AU${body.inclination ? `, inclined ${body.inclination}°` : ''}${body.habitable ? ', habitable' : ''}`;
+                : `, ${body.au} AU${body.inclination ? `, inclined ${body.inclination}°` : ''}${body.habitable ? ', habitable' : ''}${body.shadowed ? ', no starlight' : ''}`;
               const choose = () => {
                 if (body.moon) {
                   setMoonPick(body.id);
@@ -1537,7 +1595,9 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                   {(body.selected || hoverId === body.id) && (
                     <Reticle radius={reticleRadius(body)} locked={body.selected} />
                   )}
-                  <BodyGlyph body={body} />
+                  <g opacity={body.shadowed ? 0.55 : 1}>
+                    <BodyGlyph body={body} />
+                  </g>
                 </g>
               );
             })}

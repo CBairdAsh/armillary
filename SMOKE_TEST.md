@@ -9,7 +9,7 @@ npm run dev
 
 Open the app in your browser. Keep DevTools (F12) → **Console** open; there should be no red errors during these steps.
 
-**Current target:** v1.9.0 (notes page, linked cards, moon names, Kuiper cloud)
+**Current target:** v1.10.0 (Sol catalog, name fill, Dyson shell)
 
 See [Phase 2 checks](#phase-2-checks-v130) below.
 
@@ -177,7 +177,7 @@ Ready to commit/push/deploy when all are true:
 
 | # | Action | Expected |
 |---|--------|----------|
-| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.9.0 |
+| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.10.0 |
 | P2-2 | Enter seed `test-alpha` → **From seed** twice (same star count) | Same stars/worlds layout both times |
 | P2-2b | **⚡ Generate New** twice (seed field empty or filled) | **Different** systems each time |
 | P2-2c | **↻ Redraw Free** with nothing locked | System changes each click |
@@ -237,12 +237,21 @@ Ready to commit/push/deploy when all are true:
 
 ---
 
+## v1.10 Sol, names, shell
+
+| # | Action | Expected |
+|---|--------|----------|
+| S-1 | **Sol** | The system is named SOL. Earth is locked and habitable. The neighborhood lists Proxima Centauri, Sirius, and Tau Ceti |
+| S-2 | **Name** on that system | The names already on the cards stay |
+| S-3 | **Generate New**, then **Name** | Empty star, world, moon, and species fields fill. A name you typed first stays |
+| S-4 | A system whose overview mentions a Dyson sphere or an abandoned shell | The orrery shows a labeled ring around the star. World cards say NO STARLIGHT |
+
 ## v1.9 notes page
 
 | # | Action | Expected |
 |---|--------|----------|
 | U-1 | First visit this version, after boot | Nothing covers the system. The header has **WHAT'S NEW** with a gold mark |
-| U-2 | **WHAT'S NEW** | A page names **v1.9.0** and Notes, Cards, Names, and Kuiper. The page ends with the Ko-fi line and the Kummer Wolfe links |
+| U-2 | **WHAT'S NEW** | A page names **v1.10.0** and Sol, Names, and Shell. The page ends with the Ko-fi line and the Kummer Wolfe links |
 | U-3 | **SYSTEM**, then reload | The gold mark stays off |
 
 ---

@@ -58,6 +58,7 @@ function inclinationDegrees(zone, unit) {
  */
 export function worldOrbit(world, stars) {
   if (!world || !(world.orbitalAU > 0)) return null;
+  if (world.orbit) return world.orbit;
   if (world.worldType === 'Asteroid Belt' || world.isCircumbinary) return null;
   const key = slotKey(world, stars);
   const inclination = inclinationDegrees(world.zone, hashUnit(`incl|${key}`));
@@ -123,6 +124,8 @@ export function orbitCrossing(world, worlds, stars) {
  */
 export function diskTilt(system) {
   if (!system || system.isRoguePlanet || !(system.stars || []).length) return null;
+  // The ecliptic sits about 7° off the Sun's equator.
+  if (system.catalog === 'sol') return { degrees: 7, retrograde: false };
   const unit = hashUnit(`disk|${starKey(system.stars)}`);
   if (unit >= 0.08) return null;
   const t = unit / 0.08;
@@ -181,7 +184,8 @@ function outermostOrbit(system) {
  */
 export function outerBelt(system) {
   if (!system || system.isRoguePlanet || !(system.stars || []).length) return null;
-  if (hashUnit(`belt-gone|${starKey(system.stars)}`) < 0.125) return null;
+  // The Sun kept its belt. A generated system loses one about one time in eight.
+  if (system.catalog !== 'sol' && hashUnit(`belt-gone|${starKey(system.stars)}`) < 0.125) return null;
   const giant = outermostColdGiant(system);
   if (giant) {
     return {

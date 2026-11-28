@@ -55,6 +55,7 @@ const VIEW = {
 const WORLD_LABEL_ANGLE = -Math.PI / 5;
 const HZ_LABEL_ANGLE = Math.PI + Math.PI / 5;
 const BELT_LABEL_ANGLE = Math.PI / 2;
+const SHELL_LABEL_ANGLE = Math.PI * 0.75;
 
 const DISC_RADIUS = {
   'Gas Giant': 8,
@@ -533,6 +534,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     distances.push(belt.inner);
     distances.push(belt.outer);
   }
+  if (system?.dyson?.radiusAU > 0) distances.push(system.dyson.radiusAU);
 
   const positive = distances.filter(value => value > 0);
   const scale = positive.length
@@ -602,6 +604,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       tangent,
       outward: Math.atan2(mark.y - scale.cy, mark.x - scale.cx) * 180 / Math.PI,
       hydrosphere: entry.world.hydrosphere || '',
+      shadowed: entry.world.starlight === false,
       ringX: onRing.x,
       ringY: onRing.y,
       specks,
@@ -636,6 +639,23 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     };
   }
 
+  let shellLayout = null;
+  const shell = system?.dyson;
+  if (shell?.radiusAU > 0) {
+    const points = ringPoints(diskElements(shell.radiusAU), scale, pitch);
+    const at = projectVector(orbitVector(diskElements(shell.radiusAU), SHELL_LABEL_ANGLE), scale, pitch);
+    shellLayout = {
+      path: ringPath(points),
+      state: shell.state,
+      label: {
+        x: Math.min(scale.width - 110, Math.max(110, at.x)),
+        y: Math.min(scale.height - 30, Math.max(30, at.y)),
+        anchor: 'middle',
+        text: shell.label || 'Dyson Sphere',
+      },
+    };
+  }
+
   let hzLayout = null;
   if (hz?.inner > 0 && hz?.outer > 0) {
     const innerPoints = ringPoints(diskElements(hz.inner), scale, pitch);
@@ -662,6 +682,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       label: entry.label,
       color: entry.star.color || '#ffffff',
       spectralClass: entry.star.spectralClass || '',
+      name: entry.star.name || '',
       primary: index === 0,
       x: at.x,
       y: at.y,
@@ -699,6 +720,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     pair,
     hz: hzLayout,
     belt: beltLayout,
+    shell: shellLayout,
     stars: fittedStars,
     comets: layoutComets(system, scale, pitch),
     bodies,
@@ -802,11 +824,12 @@ export function buildMoonPlate(world, selectedMoonId = null, pitch = 0, hoverId 
     const mark = projectVector(orbitVector(elements, elements.anomaly), scale, pitch);
     const onRing = projectVector(orbitVector(elements, WORLD_LABEL_ANGLE), scale, pitch);
     const selected = moon.id === selectedMoonId;
+    const plateName = moon.name || `M${entry.index + 1}  ${moon.type}`;
     const label = labeled.has(moon.id) ? {
       ...labelFrom(onRing, scale),
       text: selected || moon.id === hoverId
-        ? `M${entry.index + 1}  ${moon.type}`
-        : `M${entry.index + 1}`,
+        ? plateName
+        : (moon.name || `M${entry.index + 1}`),
       selected,
     } : null;
     if (label) bodyLabels.push(label);
@@ -834,7 +857,7 @@ export function buildMoonPlate(world, selectedMoonId = null, pitch = 0, hoverId 
       radius: moonDiscRadius(moon, selected),
       selected,
       label,
-      name: `M${entry.index + 1}  ${moon.type}`,
+      name: moon.name || `M${entry.index + 1}  ${moon.type}`,
     };
   });
   settleLabels(bodyLabels);
