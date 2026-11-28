@@ -9,7 +9,7 @@ npm run dev
 
 Open the app in your browser. Keep DevTools (F12) → **Console** open; there should be no red errors during these steps.
 
-**Current target:** v1.8.0 (painted worlds, moons, and comets)
+**Current target:** v1.9.0 (notes page, linked cards, moon names, Kuiper cloud)
 
 See [Phase 2 checks](#phase-2-checks-v130) below.
 
@@ -177,7 +177,7 @@ Ready to commit/push/deploy when all are true:
 
 | # | Action | Expected |
 |---|--------|----------|
-| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.8.0 |
+| P2-1 | **⚡ Generate New** (blank seed) | Overview shows new **SEED** row; boot/about show v1.9.0 |
 | P2-2 | Enter seed `test-alpha` → **From seed** twice (same star count) | Same stars/worlds layout both times |
 | P2-2b | **⚡ Generate New** twice (seed field empty or filled) | **Different** systems each time |
 | P2-2c | **↻ Redraw Free** with nothing locked | System changes each click |
@@ -237,13 +237,13 @@ Ready to commit/push/deploy when all are true:
 
 ---
 
-## v1.8 update notice
+## v1.9 notes page
 
 | # | Action | Expected |
 |---|--------|----------|
-| U-1 | First visit this version, after boot | A notice names **v1.8.0** and Surfaces, Moons, Belts, and Chart. The card ends with the Ko-fi line and the Kummer Wolfe links. It does not say it is shown once |
-| U-2 | **Continue**, then reload | The notice does not return |
-| U-3 | Clear site data for this origin, reload | The notice returns |
+| U-1 | First visit this version, after boot | Nothing covers the system. The header has **WHAT'S NEW** with a gold mark |
+| U-2 | **WHAT'S NEW** | A page names **v1.9.0** and Notes, Cards, Names, and Kuiper. The page ends with the Ko-fi line and the Kummer Wolfe links |
+| U-3 | **SYSTEM**, then reload | The gold mark stays off |
 
 ---
 

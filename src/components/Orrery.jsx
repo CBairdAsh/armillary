@@ -632,22 +632,50 @@ function PlateText({ x, y, zoom, anchor = 'middle', fill, size = 10, opacity = 1
  * Zoomed in, it grows to a readable readout and the frame fades up.
  * @param {number} zoom
  * @param {boolean} emphasis
+ * @param {boolean} [forced] A moon plate is already a close view, so the
+ * frame is up even when the camera is fitted.
  */
-function nameplateMetrics(zoom, emphasis) {
-  const t = Math.min(1, Math.max(0, (zoom - 1.05) / 2.15));
-  const size = (emphasis ? 12 : 11) + t * (emphasis ? 13 : 10);
-  const padX = 9 + t * 7;
-  const padY = 5 + t * 4;
+function nameplateMetrics(zoom, emphasis, forced = false) {
+  const raw = Math.min(1, Math.max(0, (zoom - 1.05) / 2.15));
+  const t = forced ? 1 : raw;
+  const size = forced
+    ? (emphasis ? 28 : 22)
+    : (emphasis ? 13 : 12) + t * (emphasis ? 15 : 12);
+  const padX = forced ? 12 : 9 + t * 7;
+  const padY = forced ? 8 : 5 + t * 4;
   return { t, size, padX, padY, boxH: size + padY * 2 };
 }
 
-/** Caption slot just outside the disc, in plate units. */
-function nameplatePoint(body, frame, zoom, metrics) {
-  const clear = reticleRadius(body);
-  return {
-    x: body.markX,
-    y: body.markY + clear + (metrics.boxH / 2 + 10) / zoom,
-  };
+function plateBox(text, metrics) {
+  const textWidth = Math.max(metrics.size, String(text).length * (metrics.size * 0.66 + 1.2));
+  return { ...metrics, boxW: textWidth + metrics.padX * 2 };
+}
+
+/**
+ * Readout slot that clears the disc. Right when the body is on the right
+ * or above center. Below when a label to the right would fall across the
+ * parent or off the left edge.
+ */
+function besideBody(body, frame, zoom, box) {
+  const clear = reticleRadius(body) + 3;
+  const halfW = (box.boxW / 2 + 8) / zoom;
+  const halfH = (box.boxH / 2 + 8) / zoom;
+  const right = { x: body.markX + clear + halfW, y: body.markY };
+  const below = { x: body.markX, y: body.markY + clear + halfH };
+  const inside = point => (
+    point.x - halfW > 10
+    && point.y - halfH > 10
+    && point.x + halfW < frame.width - 10
+    && point.y + halfH < frame.height - 10
+  );
+  const dx = body.markX - frame.cx;
+  const dy = body.markY - frame.cy;
+  const preferRight = dx >= 0 || Math.abs(dx) < Math.abs(dy);
+  const first = preferRight ? right : below;
+  const second = preferRight ? below : right;
+  if (inside(first)) return first;
+  if (inside(second)) return second;
+  return first;
 }
 
 function nameplateCorners(x, y, width, height) {
@@ -669,15 +697,15 @@ function nameplateCorners(x, y, width, height) {
  * screen size. Past a fitted view the plate and corner ticks read as
  * an instrument label.
  */
-function NamePlate({ x, y, zoom, fill, emphasis = false, opacity = 1, children }) {
+function NamePlate({ x, y, zoom, fill, emphasis = false, opacity = 1, framed = false, children }) {
   const text = String(children ?? '');
-  const metrics = nameplateMetrics(zoom, emphasis);
+  const metrics = nameplateMetrics(zoom, emphasis, framed);
   const { t, size, padX, padY, boxH } = metrics;
   const textWidth = Math.max(size, text.length * (size * 0.66 + 1.2));
   const boxW = textWidth + padX * 2;
   const boxX = -boxW / 2;
   const boxY = -boxH / 2;
-  const frame = Math.min(1, Math.max(0, (t - 0.08) / 0.42));
+  const frame = framed ? 1 : Math.min(1, Math.max(0, (t - 0.08) / 0.42));
   const ink = frame > 0.55 ? C.TEXT : fill;
   return (
     <g className="orrery-nameplate" transform={`translate(${x} ${y}) scale(${1 / zoom})`} opacity={opacity} pointerEvents="none">
@@ -829,7 +857,8 @@ function starLabelSingle(system) {
  * do not change. Pitch is the camera, not an orbit's inclination.
  * Moons are a second plate. The wheel stays on whichever plate is up.
  */
-export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onClear }) {
+export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onSelectMoon, onClear }) {
+  const hazeId = `kuiper-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
   const [view, setView] = useState(FIT);
   const [dragging, setDragging] = useState(false);
@@ -1267,16 +1296,23 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
           onDoubleClick={onDoubleClick}
           onMouseLeave={() => setHoverId(null)}
         >
+          <defs>
+            <filter id={hazeId} x="-15%" y="-15%" width="130%" height="130%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+              <feGaussianBlur stdDeviation="2.1" />
+            </filter>
+          </defs>
           <rect data-sky="1" x={box.x} y={box.y} width={box.width} height={box.height} fill="transparent" pointerEvents="all" />
           <g key={lunar ? `moons-${moonWorld.id}` : 'system'} className="orrery-plate" transform={plate}>
             {frame.belt && (
-              <g pointerEvents="none">
+              <g pointerEvents="none" filter={`url(#${hazeId})`}>
                 <path
                   d={frame.belt.bandPath}
                   className={frame.belt.narrow ? 'orrery-kuiper orrery-kuiper--narrow' : 'orrery-kuiper'}
                   fillRule="evenodd"
                 >
-                  <title>{`Kuiper belt, ${frame.belt.label.text} AU`}</title>
+                  <title>Kuiper Belt</title>
                 </path>
                 {(frame.belt.narrow ? [frame.belt.midPath] : [frame.belt.innerPath, frame.belt.outerPath]).map(path => (
                   <path
@@ -1389,16 +1425,15 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 )}
                 <BodyGlyph body={frame.parent} />
                 <NamePlate
-                  x={0}
-                  y={(() => {
-                    const metrics = nameplateMetrics(view.z, true);
-                    const rest = frame.parent.radius + 16;
-                    const clear = reticleRadius(frame.parent) + (metrics.boxH / 2 + 10) / view.z;
-                    return rest + (clear - rest) * metrics.t;
+                  x={(() => {
+                    const box = plateBox(frame.parent.label, nameplateMetrics(view.z, true, true));
+                    return frame.parent.radius + 8 + (box.boxW / 2) / view.z;
                   })()}
+                  y={0}
                   zoom={view.z}
-                  fill={C.TEXT_DIM}
+                  fill={C.TEXT}
                   emphasis
+                  framed
                 >
                   {frame.parent.label}
                 </NamePlate>
@@ -1420,16 +1455,15 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               );
             })}
             {frame.belt?.label && (
-              <PlateText
+              <NamePlate
                 x={frame.belt.label.x}
                 y={frame.belt.label.y}
                 zoom={view.z}
-                anchor={frame.belt.label.anchor}
-                fill="#8aa4b8"
-                size={10}
+                fill="#f0d2c8"
+                framed
               >
                 {frame.belt.label.text}
-              </PlateText>
+              </NamePlate>
             )}
             {frame.hz?.labels.map(label => (
               <PlateText
@@ -1443,19 +1477,24 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 {label.text}
               </PlateText>
             ))}
-            {frame.bodies.map(body => body.label && !body.moon && !body.selected && (
-              <PlateText
-                key={`label-${body.id}`}
-                x={body.label.x}
-                y={body.label.y}
-                zoom={view.z}
-                anchor={body.label.anchor}
-                fill={C.TEXT_DIM}
-                size={10}
-              >
-                {body.label.text}
-              </PlateText>
-            ))}
+            {frame.bodies.map(body => {
+              if (!body.label || body.moon) return null;
+              const metrics = nameplateMetrics(view.z, body.selected || hoverId === body.id);
+              if (metrics.t >= 0.34) return null;
+              return (
+                <PlateText
+                  key={`label-${body.id}`}
+                  x={body.label.x}
+                  y={body.label.y}
+                  zoom={view.z}
+                  anchor={body.label.anchor}
+                  fill={body.selected ? C.TEXT : C.TEXT_DIM}
+                  size={body.selected ? 12 : 10}
+                >
+                  {body.label.text}
+                </PlateText>
+              );
+            })}
             {frame.bodies.map(body => {
               const world = worlds.find(item => item.id === body.id);
               const name = body.moon
@@ -1467,6 +1506,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               const choose = () => {
                 if (body.moon) {
                   setMoonPick(body.id);
+                  onSelectMoon?.(frame.parent?.id, body.id);
                   return;
                 }
                 onSelect?.(body.id);
@@ -1505,56 +1545,26 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               <LifeBracket key={`life-${body.id}`} body={body} frame={frame} zoom={view.z} />
             ))}
             {frame.bodies.map(body => {
-              if (!body.label || (!body.moon && !body.selected)) return null;
+              const text = body.name || body.label?.text;
+              if (!text) return null;
               const emphasis = body.selected || hoverId === body.id;
-              const metrics = nameplateMetrics(view.z, emphasis);
-              const caption = nameplatePoint(body, frame, view.z, metrics);
-              const travel = Math.min(1, Math.max(0, (metrics.t - 0.12) / 0.88));
-              const plateFade = Math.min(1, Math.max(0, (metrics.t - 0.12) / 0.38));
-              const captionFade = 1 - Math.min(1, metrics.t / 0.4);
-              const fill = emphasis ? C.TEXT : C.TEXT_DIM;
+              const close = !!body.moon;
+              const metrics = nameplateMetrics(view.z, emphasis, close);
+              if (!close && metrics.t < 0.34) return null;
+              const box = plateBox(text, metrics);
+              const slot = besideBody(body, frame, view.z, box);
               return (
-                <g key={`name-${body.id}`} pointerEvents="none">
-                  {captionFade > 0.02 && (
-                    <>
-                      {body.selected && (
-                        <line
-                          x1={body.ringX}
-                          y1={body.ringY}
-                          x2={body.label.anchor === 'start' ? body.label.x - 4 : body.label.x + 4}
-                          y2={body.label.y}
-                          stroke={C.BORDER_HI}
-                          strokeWidth="1"
-                          strokeOpacity={captionFade}
-                          vectorEffect="non-scaling-stroke"
-                        />
-                      )}
-                      <PlateText
-                        x={body.label.x}
-                        y={body.label.y}
-                        zoom={view.z}
-                        anchor={body.label.anchor}
-                        fill={fill}
-                        size={emphasis ? 12 : 10}
-                        opacity={captionFade}
-                      >
-                        {body.label.text}
-                      </PlateText>
-                    </>
-                  )}
-                  {plateFade > 0.02 && (
-                    <NamePlate
-                      x={body.label.x + (caption.x - body.label.x) * travel}
-                      y={body.label.y + (caption.y - body.label.y) * travel}
-                      zoom={view.z}
-                      fill={fill}
-                      emphasis={emphasis}
-                      opacity={plateFade}
-                    >
-                      {body.label.text}
-                    </NamePlate>
-                  )}
-                </g>
+                <NamePlate
+                  key={`name-${body.id}`}
+                  x={slot.x}
+                  y={slot.y}
+                  zoom={view.z}
+                  fill={emphasis ? C.TEXT : C.TEXT_DIM}
+                  emphasis={emphasis || close}
+                  framed={close || metrics.t > 0.45}
+                >
+                  {text}
+                </NamePlate>
               );
             })}
             {frame.comets?.map(comet => (

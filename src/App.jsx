@@ -11,6 +11,24 @@ import { apparentSuns, sunMeasure } from './data/orrery.js';
 import UpdateNotice, { releaseAlreadySeen, markReleaseSeen } from './components/UpdateNotice.jsx';
 import { KOFI_URL, SUBSTACK_URL, LIVE_URL, LINKTREE, APP_VERSION } from './config.js';
 
+function cssEscape(value) {
+  return window.CSS?.escape ? CSS.escape(value) : value;
+}
+
+/** Bring a world card, and a moon row when one was chosen, into the column. */
+function revealRecord(worldId, moonId) {
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const show = () => {
+    const card = document.querySelector(`[data-world-id="${cssEscape(worldId)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: 'center', inline: 'nearest', behavior });
+    if (!moonId) return;
+    card.querySelector(`[data-moon-id="${cssEscape(moonId)}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+  };
+  requestAnimationFrame(() => requestAnimationFrame(show));
+}
+
 // ─── UTILITY COMPONENTS ───────────────────────────────────────────────────────
 function Label({ children, color = C.PRIMARY_L }) {
   return <span className="label-lg" style={{ color }}>{children}</span>;
@@ -469,6 +487,17 @@ function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRenameSpec
 
 function WorldCard({ world, index, worlds = [], stars = [], separation = null, selected = false, focusedMoonId = null, onSelect, onSelectMoon, onLock, onRedraw, onRename, onRenameSpecies, onGenerateSpecies, onGenerateMoonSpecies, canRestructure = false, unbound = false, pendingKind = null, onArmEdit, onConfirmCrush, onConfirmEject, onConfirmDestroy, onCancelEdit }) {
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!focusedMoonId) return undefined;
+    setExpanded(true);
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    const timer = window.setTimeout(() => {
+      const card = document.querySelector(`[data-world-id="${cssEscape(world.id)}"]`);
+      card?.querySelector(`[data-moon-id="${cssEscape(focusedMoonId)}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [focusedMoonId, world.id]);
   const locked    = world.locked;
   const zoneColor = ZONE_COLORS[world.zone] || C.PRIMARY;
   const worldDef  = WORLD_TYPES[world.worldType];
@@ -490,16 +519,13 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
 
   return (
     <div
-      className="world-card"
+      className={selected ? 'world-card world-card--selected' : 'world-card'}
       data-world-id={world.id}
       onClick={event => {
         if (event.target.closest('button, input, a, textarea, select, [data-moon-id]')) return;
         onSelect?.(world.id);
       }}
-      style={{
-        ...cardStyle(locked, zoneColor),
-        ...(selected ? { outline: `1px solid ${C.BORDER_HI}`, outlineOffset: 2 } : {}),
-      }}
+      style={cardStyle(locked, zoneColor)}
     >
       <div onClick={() => onLock(world.id)} style={{ ...lockStripeStyle(locked, zoneColor), minHeight: 64 }}/>
       <div className="world-card-body">
@@ -1235,11 +1261,12 @@ export default function App() {
   const [activeNeighborId, setActiveNeighborId] = useState(null);
   const [view,             setView]             = useState('system');
   const [booted,           setBooted]           = useState(false);
-  const [showUpdates,     setShowUpdates]      = useState(() => !releaseAlreadySeen());
-  const dismissUpdates = useCallback(() => {
+  const [notesFresh,      setNotesFresh]       = useState(() => !releaseAlreadySeen());
+  const openNotes = () => {
     markReleaseSeen();
-    setShowUpdates(false);
-  }, []);
+    setNotesFresh(false);
+    setView('updates');
+  };
   const [archive,          setArchive]          = useState(() => loadArchive());
   const [archiveQuery,     setArchiveQuery]     = useState('');
   const [pendingWorldEdit, setPendingWorldEdit] = useState(null);
@@ -1267,15 +1294,17 @@ export default function App() {
       setFocusToken(token => token + 1);
       return;
     }
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    const escape = window.CSS?.escape ? CSS.escape(id) : id;
-    document.querySelector(`[data-world-id="${escape}"]`)?.scrollIntoView({ block: 'nearest', behavior });
+    revealRecord(id);
   };
 
-  const selectMoon = (worldId, moonId) => {
+  const selectMoon = (worldId, moonId, source = 'card') => {
     setSelection({ systemId: active.id, worldId });
     setFocusMoonId(moonId);
     setFocusToken(token => token + 1);
+    if (source === 'orrery') {
+      revealRecord(worldId, moonId);
+      return;
+    }
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     document.querySelector('.sheet-orrery')?.scrollIntoView({ block: 'nearest', behavior });
   };
@@ -1492,7 +1521,6 @@ export default function App() {
 
       {/* BOOT SEQUENCE */}
       {!booted && <BootSequence onComplete={() => setBooted(true)}/>}
-      {booted && showUpdates && <UpdateNotice onDismiss={dismissUpdates}/>}
 
       {/* HEADER */}
       <div style={{ background: '#060a0f', borderBottom: `2px solid ${C.BORDER_HI}`, position: 'sticky', top: 0, zIndex: 10 }}>
@@ -1507,6 +1535,10 @@ export default function App() {
           <div className="flex-row flex-wrap gap-sm">
             <button onClick={() => setView('system')}  style={navBtn(view === 'system')}>SYSTEM</button>
             <button onClick={() => setView('archive')} style={navBtn(view === 'archive')}>ARCHIVE{archive.length > 0 ? ` (${archive.length})` : ''}</button>
+            <button onClick={openNotes} style={navBtn(view === 'updates')} aria-label={notesFresh ? "What's new, unread" : "What's new"}>
+              WHAT'S NEW
+              {notesFresh && <span className="nav-fresh" aria-hidden="true" />}
+            </button>
             <button onClick={() => setView('about')}   style={navBtn(view === 'about')}>ABOUT</button>
             <div style={{ width: 1, height: 24, background: C.BORDER, margin: '0 4px' }}/>
             <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" style={{ ...navBtn(false, '#FF6B6B'), textDecoration: 'none', fontSize: 10 }}>☕ Support</a>
@@ -1668,6 +1700,7 @@ export default function App() {
                 focusToken={focusToken}
                 focusMoonId={focusMoonId}
                 onSelect={id => selectWorld(id, 'orrery')}
+                onSelectMoon={(worldId, moonId) => selectMoon(worldId, moonId, 'orrery')}
                 onClear={() => setSelection(null)}
               />
             )}
@@ -1797,6 +1830,10 @@ export default function App() {
               onDelete={handleDeleteFromArchive}
             />
           </div>
+        )}
+
+        {view === 'updates' && (
+          <UpdateNotice onBack={() => setView('system')} />
         )}
 
         {view === 'about' && (

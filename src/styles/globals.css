@@ -159,6 +159,51 @@ input, button, select, textarea {
 
 .world-card { margin-bottom: 8px; scroll-margin: 12px; }
 
+.nav-fresh {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  background: #e6c35c;
+  box-shadow: 0 0 6px #e6c35c;
+  vertical-align: 1px;
+}
+
+.world-card--selected {
+  border-color: #c5e6f2 !important;
+  box-shadow:
+    0 0 0 1px #c5e6f2aa,
+    0 0 22px #7b9baf55,
+    inset 0 0 28px #7b9baf18 !important;
+}
+
+.world-card--selected::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  background:
+    linear-gradient(#c5e6f2, #c5e6f2) left top / 16px 1.5px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) left top / 1.5px 16px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) right top / 16px 1.5px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) right top / 1.5px 16px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) left bottom / 16px 1.5px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) left bottom / 1.5px 16px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) right bottom / 16px 1.5px no-repeat,
+    linear-gradient(#c5e6f2, #c5e6f2) right bottom / 1.5px 16px no-repeat;
+}
+
+.world-card--selected .world-card-body::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 5px;
+  height: 5px;
+  background: #e6c35c;
+  box-shadow: 0 0 6px #e6c35c;
+}
+
 .world-card-body {
   flex: 1;
   min-width: 0;
@@ -203,7 +248,13 @@ input, button, select, textarea {
 .moon-detail--row:hover,
 .moon-detail--line.moon-detail--selected,
 .moon-detail--row.moon-detail--selected {
-  border-color: var(--color-border-hi);
+  border-color: #c5e6f2;
+  box-shadow: inset 0 0 0 1px #c5e6f244, 0 0 10px #7b9baf33;
+}
+
+.moon-life-card.moon-detail--selected {
+  border-color: #c5e6f2 !important;
+  box-shadow: 0 0 0 1px #c5e6f266, 0 0 14px #7b9baf33;
 }
 
 .moon-life-card.moon-detail:hover {
@@ -644,26 +695,25 @@ input, button, select, textarea {
 }
 
 .orrery-kuiper {
-  fill: #6f93a8;
-  fill-opacity: 0.28;
+  fill: #c45a42;
+  fill-opacity: 0.78;
 }
 
 .orrery-kuiper--narrow {
-  fill-opacity: 0.45;
+  fill-opacity: 0.88;
 }
 
 .orrery-kuiper-edge {
   fill: none;
-  stroke: #9ebccd;
-  stroke-opacity: 0.7;
-  stroke-width: 1.1;
-  vector-effect: non-scaling-stroke;
+  stroke: #e7b2a2;
+  stroke-opacity: 0.22;
+  stroke-width: 16;
 }
 
 .orrery-kuiper-edge--narrow {
-  stroke: #c5d7e2;
-  stroke-opacity: 0.9;
-  stroke-width: 2.2;
+  stroke: #f0c2b4;
+  stroke-opacity: 0.38;
+  stroke-width: 22;
 }
 
 .orrery--selected .orrery-ring {

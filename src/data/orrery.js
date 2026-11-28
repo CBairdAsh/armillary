@@ -607,6 +607,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
       specks,
       selected,
       label,
+      name: shortName(entry.world),
     };
   });
   settleLabels(bodyLabels);
@@ -617,10 +618,12 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     const outerPoints = ringPoints(diskElements(belt.outer), scale, pitch);
     const mid = Math.sqrt(belt.inner * belt.outer);
     const midPoints = ringPoints(diskElements(mid), scale, pitch);
-    const at = projectVector(orbitVector(diskElements(belt.outer), BELT_LABEL_ANGLE), scale, pitch);
+    const at = projectVector(orbitVector(diskElements(mid), BELT_LABEL_ANGLE), scale, pitch);
     const label = {
-      ...labelFrom(at, scale),
-      text: `${formatAU(belt.inner)}–${formatAU(belt.outer)}`,
+      x: Math.min(scale.width - 86, Math.max(86, at.x)),
+      y: Math.min(scale.height - 30, Math.max(30, at.y)),
+      anchor: 'middle',
+      text: 'Kuiper Belt',
     };
     const drawn = radiusFor(belt.outer, scale) - radiusFor(belt.inner, scale);
     beltLayout = {
@@ -831,6 +834,7 @@ export function buildMoonPlate(world, selectedMoonId = null, pitch = 0, hoverId 
       radius: moonDiscRadius(moon, selected),
       selected,
       label,
+      name: `M${entry.index + 1}  ${moon.type}`,
     };
   });
   settleLabels(bodyLabels);

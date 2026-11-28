@@ -1,11 +1,11 @@
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.9.0';
 
-// Shown once per browser for this version. Bump APP_VERSION to show a new note.
+// Shown on the What's New page. Bump APP_VERSION to mark the header button.
 export const RELEASE_NOTES = [
-  { label: 'Surfaces', detail: 'Each world type is painted. A pulsar planet is dark glass. A captured rogue is tholin-stained rock, or dirty ice when it carries an ice sheet. A disintegrating world sheds a dust stream away from the star. A coreless world is exposed mantle.' },
-  { label: 'Moons', detail: 'Rock is cratered. Ice stays bright. A subsurface ocean shows fractures. A cryovolcanic moon vents a plume. Volcanic ground is sulfur and lava. A thin atmosphere is orange haze. A terrestrial moon has land, sea, and cloud. Selecting a world opens its moons. Clicking a moon centers it, and the name grows into a readout.' },
-  { label: 'Belts', detail: 'An asteroid belt is a field of stones. A Kuiper belt is an ice disk, narrow when a cold giant has stirred it, and it has its own card. A comet shows a coma, a dust fan, and a thin ion streak.' },
-  { label: 'Chart', detail: 'Orbits sit far enough apart that a ring or a belt stays on its own path. A giant\'s ring is painted ice, and the near half crosses the disc. A habitable world carries two thin green brackets. Hovering or locking a body frames it with a holographic ring.' },
+  { label: 'Notes', detail: 'What\'s new is a page. The header button opens it. It does not cover the system.' },
+  { label: 'Cards', detail: 'Click a world on the orrery and its card scrolls into view. The card lights with a frame, whether you chose it on the chart or on the card.' },
+  { label: 'Names', detail: 'A moon\'s name sits in a readout beside the moon, to the right or below it. A world brought close uses the same frame.' },
+  { label: 'Kuiper', detail: 'The outer belt is a faded red cloud, labeled Kuiper Belt.' },
 ];
 
 export const KOFI_URL     = 'https://ko-fi.com/cbash';
