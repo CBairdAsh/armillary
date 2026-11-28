@@ -35,11 +35,10 @@
   --color-text-dim:   #8aafc8;
   --color-text-faint: #6a94b0;
 
-  /* Zone colors */
-  -color-zone-inner:     #C8860A;
-  -color-zone-habitable: #4CAF7D;
-  -color-zone-outer:     #7EC8E3;
-  -color-zone-fringe:    #6a8aa0;
+  /* Zone colors. Inner is heat, outer is ice, fringe is the dim steel past both. */
+  --color-inner:  #C8860A;
+  --color-outer:  #7EC8E3;
+  --color-fringe: #6a8aa0;
 
   /* Typography */
   --font-mono: 'Share Tech Mono', 'Courier New', monospace;

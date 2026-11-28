@@ -50,10 +50,10 @@ export const C = {
 };
 
 export const ZONE_COLORS = {
-  INNER:     C.ZONE_INNER,
-  HABITABLE: C.ZONE_HABITABLE,
-  OUTER:     C.ZONE_OUTER,
-  FRINGE:    C.ZONE_FRINGE,
+  INNER:     C.ZONE_INNER || '#C8860A',
+  HABITABLE: C.ZONE_HABITABLE || '#4CAF7D',
+  OUTER:     C.ZONE_OUTER || '#7EC8E3',
+  FRINGE:    C.ZONE_FRINGE || '#6a8aa0',
 };
 
 // ─── TYPOGRAPHY ───────────────────────────────────────────────────────────────

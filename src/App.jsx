@@ -539,7 +539,8 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
     return () => window.clearTimeout(timer);
   }, [focusedMoonId, world.id]);
   const locked    = world.locked;
-  const zoneColor = ZONE_COLORS[world.zone] || C.PRIMARY;
+  const zoneInk   = ZONE_COLORS[world.zone] || C.PRIMARY;
+  const zoneColor = world.zone === 'HABITABLE' ? zoneInk : C.PRIMARY;
   const worldDef  = WORLD_TYPES[world.worldType];
   const yearLabel = unbound ? null : worldYearLabel(world, stars);
   const sunView = unbound ? null : apparentSuns(world, stars, separation);
@@ -565,9 +566,9 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
         if (event.target.closest('button, input, a, textarea, select, [data-moon-id]')) return;
         onSelect?.(world.id);
       }}
-      style={cardStyle(locked, zoneColor)}
+      style={{ ...cardStyle(locked, zoneInk), borderLeft: `4px solid ${zoneInk}` }}
     >
-      <div onClick={() => onLock(world.id)} style={{ ...lockStripeStyle(locked, zoneColor), minHeight: 64 }}/>
+      <div onClick={() => onLock(world.id)} style={{ ...lockStripeStyle(locked, zoneInk), minHeight: 64 }}/>
       <div className="world-card-body">
         {world.name ? (
           <div style={{ marginBottom: 6 }}>
@@ -1342,6 +1343,7 @@ export default function App() {
   const [pendingWorldEdit, setPendingWorldEdit] = useState(null);
   const [pendingInsert, setPendingInsert] = useState(null);
   const [selection, setSelection] = useState(null);
+  const [litZones, setLitZones] = useState([]);
   const [focusToken, setFocusToken] = useState(0);
   const [focusMoonId, setFocusMoonId] = useState(null);
   const clearPendingEdits = () => {
@@ -1832,6 +1834,7 @@ export default function App() {
                 selectedId={selectedWorldId}
                 focusToken={focusToken}
                 focusMoonId={focusMoonId}
+                litZones={litZones}
                 onSelect={id => selectWorld(id, 'orrery')}
                 onSelectMoon={(worldId, moonId) => selectMoon(worldId, moonId, 'orrery')}
                 onClear={() => setSelection(null)}
@@ -1844,9 +1847,28 @@ export default function App() {
             <div className="flex-between flex-wrap gap-md" style={{ marginBottom: 10 }}>
               <Label color={C.PRIMARY}>Planetary Bodies ({active.worlds.length})</Label>
               <div className="flex-row flex-wrap gap-md">
-                {Object.entries(ZONE_COLORS).map(([zone, color]) => (
-                  <span key={zone} style={{ fontSize: 11, color, letterSpacing: 1 }}>■ {zone.replace('_', ' ')}</span>
-                ))}
+                {Object.entries(ZONE_COLORS).map(([zone, color]) => {
+                  const on = litZones.includes(zone);
+                  const style = navBtn(on, color, true);
+                  style.color = color;
+                  style.padding = '2px 8px';
+                  style.letterSpacing = '1px';
+                  const name = zone.replace('_', ' ').toLowerCase();
+                  return (
+                    <button
+                      key={zone}
+                      type="button"
+                      aria-pressed={on}
+                      title={`${on ? 'Hide' : 'Show'} the ${name} zone`}
+                      onClick={() => setLitZones(current => (
+                        current.includes(zone) ? current.filter(item => item !== zone) : [...current, zone]
+                      ))}
+                      style={style}
+                    >
+                      {zone.replace('_', ' ')}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             {(() => {

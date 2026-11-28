@@ -515,6 +515,58 @@ function shortName(world) {
   return raw.length > 16 ? `${raw.slice(0, 15)}…` : raw;
 }
 
+// The four radial zones the sheet already uses. Inner is everything
+// sunward of the habitable edge. Outer runs out to three times that
+// edge. Fringe is the rest of the chart. A span with no width is omitted.
+const ZONE_RINGS = [
+  { id: 'INNER', text: 'Inner Zone', angle: Math.PI * 0.72 },
+  { id: 'HABITABLE', text: 'Habitable Zone', angle: Math.PI * 0.35 },
+  { id: 'OUTER', text: 'Outer Zone', angle: -Math.PI * 0.55 },
+  { id: 'FRINGE', text: 'Fringe', angle: Math.PI * 1.35 },
+];
+
+function zoneRadii(id, hz, scale) {
+  const edge = scale.maxAU * 0.94;
+  if (id === 'INNER') return [Math.max(scale.minAU * 1.15, 0.02), hz.inner];
+  if (id === 'HABITABLE') return [hz.inner, hz.outer];
+  if (id === 'OUTER') return [hz.outer, Math.min(hz.outer * 3, edge)];
+  return [hz.outer * 3, edge];
+}
+
+function layoutZones(hz, scale, pitch) {
+  if (!(hz?.inner > 0) || !(hz?.outer > hz.inner)) return [];
+  const zones = [];
+  for (const ring of ZONE_RINGS) {
+    const [innerAU, outerAU] = zoneRadii(ring.id, hz, scale);
+    if (!(outerAU > innerAU * 1.04)) continue;
+    const innerPoints = ringPoints(diskElements(innerAU), scale, pitch);
+    const outerPoints = ringPoints(diskElements(outerAU), scale, pitch);
+    const mid = Math.sqrt(innerAU * outerAU);
+    const named = projectVector(orbitVector(diskElements(mid), ring.angle), scale, pitch);
+    const zone = {
+      id: ring.id,
+      innerPath: ringPath(innerPoints),
+      outerPath: ringPath(outerPoints),
+      bandPath: `${ringPath(outerPoints)} ${ringPath([...innerPoints].reverse())}`,
+      labels: [],
+      label: {
+        x: Math.min(scale.width - 110, Math.max(110, named.x)),
+        y: Math.min(scale.height - 30, Math.max(30, named.y)),
+        text: ring.text,
+      },
+    };
+    if (ring.id === 'HABITABLE') {
+      zone.labels = [hz.inner, hz.outer].map(au => {
+        const at = projectVector(orbitVector(diskElements(au), HZ_LABEL_ANGLE), scale, pitch);
+        return { ...labelFrom(at, scale), text: formatAU(au) };
+      });
+      settleLabels(zone.labels);
+    }
+    zones.push(zone);
+  }
+  return zones;
+}
+
 /**
  * Layout for the instrument. Distances are in AU. x and y are in the viewBox.
  * @param {{ stars?: Array, worlds?: Array, separation?: Array|null, hz?: { inner: number, outer: number } }} system
@@ -673,29 +725,8 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     };
   }
 
-  let hzLayout = null;
-  if (hz?.inner > 0 && hz?.outer > 0) {
-    const innerPoints = ringPoints(diskElements(hz.inner), scale, pitch);
-    const outerPoints = ringPoints(diskElements(hz.outer), scale, pitch);
-    const labels = [hz.inner, hz.outer].map(au => {
-      const at = projectVector(orbitVector(diskElements(au), HZ_LABEL_ANGLE), scale, pitch);
-      return { ...labelFrom(at, scale), text: formatAU(au) };
-    });
-    settleLabels(labels);
-    const mid = Math.sqrt(hz.inner * hz.outer);
-    const named = projectVector(orbitVector(diskElements(mid), Math.PI * 0.35), scale, pitch);
-    hzLayout = {
-      innerPath: ringPath(innerPoints),
-      outerPath: ringPath(outerPoints),
-      bandPath: `${ringPath(outerPoints)} ${ringPath([...innerPoints].reverse())}`,
-      labels,
-      label: {
-        x: Math.min(scale.width - 110, Math.max(110, named.x)),
-        y: Math.min(scale.height - 30, Math.max(30, named.y)),
-        text: 'Habitable Zone',
-      },
-    };
-  }
+  const zones = layoutZones(hz, scale, pitch);
+  const hzLayout = zones.find(zone => zone.id === 'HABITABLE') || null;
 
   const starPoints = placed.map((entry, index) => {
     const angle = entry.xAU < 0 ? Math.PI : 0;
@@ -743,6 +774,7 @@ export function buildOrrery(system, selectedId = null, pitch = 0) {
     span,
     pair,
     hz: hzLayout,
+    zones,
     belt: beltLayout,
     shell: shellLayout,
     stars: fittedStars,

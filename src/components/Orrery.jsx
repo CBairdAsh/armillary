@@ -680,14 +680,13 @@ function besideBody(body, frame, zoom, box) {
 }
 
 /**
- * Habitable-zone name, kept on the band when the ring is large enough to
- * hold it and stepped outward when a fitted chart would drop the plate
- * on the star.
+ * Zone name, kept on the band when the ring is large enough to hold it
+ * and stepped outward when a fitted chart would drop the plate on the star.
  * @param {object} frame
+ * @param {{ x: number, y: number, text: string }} label
  * @param {number} zoom
  */
-function hzNamePoint(frame, zoom) {
-  const label = frame.hz?.label;
+function zoneNamePoint(frame, label, zoom) {
   if (!label) return null;
   const box = plateBox(label.text, nameplateMetrics(zoom, false));
   const halfW = (box.boxW / 2 + 8) / zoom;
@@ -885,7 +884,7 @@ function starLabelSingle(system) {
  * do not change. Pitch is the camera, not an orbit's inclination.
  * Moons are a second plate. The wheel stays on whichever plate is up.
  */
-export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onSelectMoon, onClear }) {
+export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, litZones = [], onSelect, onSelectMoon, onClear }) {
   const hazeId = `kuiper-${svgId(useId())}`;
   const shellId = `shell-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
@@ -1431,49 +1430,54 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 />
               </g>
             )}
-            {frame.hz && (
-              <g
-                data-orrery-label="hz"
-                onMouseEnter={() => setHoverId('hz')}
-                onMouseLeave={() => setHoverId(current => (current === 'hz' ? null : current))}
-              >
-                <path
-                  d={frame.hz.bandPath}
-                  className="orrery-hz"
-                  fill={C.HABITABLE || '#4CAF7D'}
-                  fillOpacity="0.10"
-                  fillRule="evenodd"
+            {(frame.zones || []).filter(zone => litZones.includes(zone.id)).map(zone => {
+              const ink = zoneColor(zone.id);
+              const hover = `zone:${zone.id}`;
+              return (
+                <g
+                  key={zone.id}
+                  data-orrery-label={hover}
+                  onMouseEnter={() => setHoverId(hover)}
+                  onMouseLeave={() => setHoverId(current => (current === hover ? null : current))}
                 >
-                  <title>Habitable Zone</title>
-                </path>
-                {[frame.hz.innerPath, frame.hz.outerPath].map(path => (
                   <path
-                    key={path}
-                    d={path}
-                    fill="none"
-                    stroke={C.HABITABLE || '#4CAF7D'}
-                    strokeOpacity="0.4"
-                    strokeWidth="1"
-                    vectorEffect="non-scaling-stroke"
-                    pointerEvents="none"
-                  />
-                ))}
-                {hoverId === 'hz' && frame.hz.label && (() => {
-                  const at = hzNamePoint(frame, view.z);
-                  return (
-                    <NamePlate
-                      x={at.x}
-                      y={at.y}
-                      zoom={view.z}
-                      fill={C.HABITABLE || '#4CAF7D'}
-                      framed
-                    >
-                      {frame.hz.label.text}
-                    </NamePlate>
-                  );
-                })()}
-              </g>
-            )}
+                    d={zone.bandPath}
+                    className="orrery-zone"
+                    fill={ink}
+                    fillOpacity="0.10"
+                    fillRule="evenodd"
+                  >
+                    <title>{zone.label.text}</title>
+                  </path>
+                  {[zone.innerPath, zone.outerPath].map(path => (
+                    <path
+                      key={path}
+                      d={path}
+                      fill="none"
+                      stroke={ink}
+                      strokeOpacity="0.45"
+                      strokeWidth="1"
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="none"
+                    />
+                  ))}
+                  {hoverId === hover && zone.label && (() => {
+                    const at = zoneNamePoint(frame, zone.label, view.z);
+                    return (
+                      <NamePlate
+                        x={at.x}
+                        y={at.y}
+                        zoom={view.z}
+                        fill={ink}
+                        framed
+                      >
+                        {zone.label.text}
+                      </NamePlate>
+                    );
+                  })()}
+                </g>
+              );
+            })}
             <g stroke={C.BORDER_HI} strokeWidth="1" opacity="0.8" pointerEvents="none">
               <line x1={frame.cx - 4} y1={frame.cy} x2={frame.cx + 4} y2={frame.cy} vectorEffect="non-scaling-stroke" />
               <line x1={frame.cx} y1={frame.cy - 4} x2={frame.cx} y2={frame.cy + 4} vectorEffect="non-scaling-stroke" />
@@ -1635,7 +1639,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
                 {frame.shell.label.text}
               </NamePlate>
             )}
-            {frame.hz?.labels.map(label => (
+            {litZones.includes('HABITABLE') && frame.hz?.labels.map(label => (
               <PlateText
                 key={`hz-${label.text}-${label.r}`}
                 x={label.x}
