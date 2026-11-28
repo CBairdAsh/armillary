@@ -1511,6 +1511,13 @@ export default function App() {
     updateActive({ ...active, name });
   };
 
+  const handleRenameComet = useCallback((id, name) => {
+    updateActive({
+      ...active,
+      comets: (active.comets || []).map(comet => comet.id === id ? { ...comet, name } : comet),
+    });
+  }, [active, updateActive]);
+
   const handleRenameWorld = useCallback((id, name) => {
     updateActive({
       ...active,
@@ -1694,8 +1701,8 @@ export default function App() {
             <button
               type="button"
               onClick={handleName}
-              style={navBtn(false, C.PRIMARY, true)}
-              title="Fill empty names. The star names the worlds. Species use their own pattern."
+              style={navBtn(false, C.PRIMARY)}
+              title="Fill empty names. The star names the worlds. Comets get their own names. Species use their own pattern."
             >
               Add Names
             </button>
@@ -1896,7 +1903,16 @@ export default function App() {
                 {active.comets.map((c, i) => (
                   <div key={c.id} className="flex-row flex-wrap" style={{ gap: 12, background: C.PANEL, border: `1px solid ${C.COLD}33`, borderRadius: 4, padding: '8px 14px' }}>
                     <span style={{ fontSize: 11, color: C.TEXT_FAINT }}>[C{i + 1}]</span>
-                    {c.name && <span style={{ fontSize: 13, color: C.TEXT, letterSpacing: 1 }}>{c.name}</span>}
+                    <EditableName
+                      value={c.name || ''}
+                      placeholder="COMET NAME..."
+                      emptyText="✎ name"
+                      onCommit={name => handleRenameComet(c.id, name)}
+                      color={C.TEXT}
+                      fontSize={13}
+                      letterSpacing={1}
+                      quiet
+                    />
                     <Tag color={C.COLD}>{c.composition}</Tag>
                     <Tag color={C.TEXT_DIM}>{c.periodType}</Tag>
                     <span style={{ fontSize: 12, color: C.TEXT }}>{c.period} yr period</span>

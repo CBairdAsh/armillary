@@ -2264,7 +2264,8 @@ export function generateTextSummary(system) {
   if (comets.length > 0) {
     lines.push(`COMETS (${comets.length})`);
     comets.forEach((c, i) => {
-      lines.push(`  Comet ${i + 1}: ${c.composition} — ${c.periodType} (${c.period} yr period)`);
+      const title = c.name ? `${c.name} — ${c.composition}` : c.composition;
+      lines.push(`  [C${i + 1}] ${title} — ${c.periodType} (${c.period} yr period)`);
     });
     lines.push('');
   }

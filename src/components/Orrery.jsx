@@ -859,6 +859,7 @@ function starLabelSingle(system) {
  * Moons are a second plate. The wheel stays on whichever plate is up.
  */
 export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, onSelect, onSelectMoon, onClear }) {
+  const hazeId = `kuiper-${svgId(useId())}`;
   const shellId = `shell-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
   const [view, setView] = useState(FIT);
@@ -1298,6 +1299,22 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
           onMouseLeave={() => setHoverId(null)}
         >
           <defs>
+            <filter id={hazeId} x="-45%" y="-45%" width="190%" height="190%" colorInterpolationFilters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.04 0.018" numOctaves="4" seed="11" result="fine" />
+              <feTurbulence type="fractalNoise" baseFrequency="0.012 0.006" numOctaves="2" seed="4" result="cloud" />
+              <feComposite in="fine" in2="cloud" operator="arithmetic" k1="0" k2="0.65" k3="0.55" k4="0" result="noise" />
+              <feComponentTransfer in="noise" result="dust">
+                <feFuncR type="linear" slope="0.7" intercept="0.32" />
+                <feFuncG type="linear" slope="0.22" intercept="0.06" />
+                <feFuncB type="linear" slope="0.1" intercept="0.02" />
+                <feFuncA type="linear" slope="2.4" intercept="-0.95" />
+              </feComponentTransfer>
+              <feGaussianBlur in="dust" stdDeviation="0.8" result="soft" />
+              <feComposite in="soft" in2="SourceGraphic" operator="in" />
+            </filter>
+            <filter id={`${hazeId}-glow`} x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="8" />
+            </filter>
             <filter id={shellId} x="-20%" y="-20%" width="140%" height="140%">
               <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="noise" />
               <feDisplacementMap in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G" />
@@ -1309,26 +1326,19 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
             {frame.belt && (
               <g pointerEvents="none">
                 <path
-                  d={frame.belt.bandPath}
+                  d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
+                  className={frame.belt.narrow ? 'orrery-kuiper-haze orrery-kuiper-haze--narrow' : 'orrery-kuiper-haze'}
+                  fillRule="evenodd"
+                  filter={`url(#${hazeId}-glow)`}
+                />
+                <path
+                  d={frame.belt.narrow ? frame.belt.midPath : frame.belt.bandPath}
                   className={frame.belt.narrow ? 'orrery-kuiper orrery-kuiper--narrow' : 'orrery-kuiper'}
                   fillRule="evenodd"
+                  filter={`url(#${hazeId})`}
                 >
                   <title>Kuiper Belt</title>
                 </path>
-                {frame.belt.bodies?.map((body, index) => (
-                  <g key={`kbo-${index}`} transform={`translate(${body.x} ${body.y})`}>
-                    <circle r={body.r} fill={body.fill} opacity={body.opacity} />
-                    {body.ice && (
-                      <circle
-                        r={body.r * 0.32}
-                        cx={-body.r * 0.22}
-                        cy={-body.r * 0.26}
-                        fill="#f4f7f8"
-                        opacity="0.72"
-                      />
-                    )}
-                  </g>
-                ))}
               </g>
             )}
             {frame.shell && (
@@ -1628,7 +1638,31 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
               );
             })}
             {frame.comets?.map(comet => (
-              <CometMark key={`comet-${comet.id}`} comet={comet} />
+              <g key={`comet-${comet.id}`}>
+                <CometMark comet={comet} />
+                <circle
+                  className="orrery-hit"
+                  cx={comet.x}
+                  cy={comet.y}
+                  r="14"
+                  onMouseEnter={() => setHoverId(comet.id)}
+                  onMouseLeave={() => setHoverId(current => (current === comet.id ? null : current))}
+                >
+                  <title>{comet.title}</title>
+                </circle>
+                {hoverId === comet.id && comet.name && (
+                  <NamePlate
+                    x={comet.x}
+                    y={comet.y - 16}
+                    zoom={view.z}
+                    fill={C.TEXT}
+                    emphasis
+                    framed
+                  >
+                    {comet.name}
+                  </NamePlate>
+                )}
+              </g>
             ))}
           </g>
         </svg>

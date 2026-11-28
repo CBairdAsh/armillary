@@ -694,13 +694,28 @@ input, button, select, textarea {
   stroke-opacity: 0.28;
 }
 
+.orrery-kuiper-haze {
+  fill: #8d3c30;
+  fill-opacity: 0.28;
+  stroke: none;
+}
+
+.orrery-kuiper-haze--narrow {
+  fill: none;
+  stroke: #8d3c30;
+  stroke-opacity: 0.4;
+  stroke-width: 46;
+}
+
 .orrery-kuiper {
-  fill: #1c242c;
-  fill-opacity: 0.55;
+  fill: #fff;
+  stroke: none;
 }
 
 .orrery-kuiper--narrow {
-  fill-opacity: 0.7;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 28;
 }
 
 .orrery-shell-glow {

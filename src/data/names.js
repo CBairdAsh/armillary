@@ -95,7 +95,8 @@ function nameSpecies(list, used) {
  * Fill empty names and leave anything already typed. The primary star
  * names the system when the system name is blank. Worlds are that name
  * plus an outward number. Belts are not numbered. Moons are the world
- * name plus a roman number. Species use their own pattern.
+ * name plus a roman number. Comets take a catalog name of their own.
+ * Species use their own pattern.
  * @param {object} system
  * @returns {object}
  */
@@ -112,6 +113,7 @@ export function fillEmptyNames(system) {
       (moon.species || []).forEach(species => remember(used, species.name));
     });
   });
+  (system.comets || []).forEach(comet => remember(used, comet.name));
 
   const stars = (system.stars || []).map(star => (
     blank(star.name) ? { ...star, name: starName(used) } : star
@@ -150,5 +152,9 @@ export function fillEmptyNames(system) {
     };
   });
 
-  return { ...system, name, stars, worlds };
+  const comets = (system.comets || []).map(comet => (
+    blank(comet.name) ? { ...comet, name: starName(used) } : comet
+  ));
+
+  return { ...system, name, stars, worlds, comets };
 }
