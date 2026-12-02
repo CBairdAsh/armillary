@@ -19,7 +19,7 @@ import { ringDiscUrl } from '../data/ringDisc.js';
 import { asteroidFieldUrl } from '../data/asteroidField.js';
 import { cometSpriteUrl } from '../data/cometSprite.js';
 import { dustTailUrl } from '../data/dustTail.js';
-import { worldHasSurface } from '../data/worldMap.js';
+import { moonHasSurface, moonMapBody, worldHasSurface } from '../data/worldMap.js';
 import WorldMap from './WorldMap.jsx';
 import { plumeUrl } from '../data/plume.js';
 import { starDiscUrl } from '../data/starDisc.js';
@@ -792,6 +792,35 @@ function mapCardBits(world, stars) {
 }
 
 /**
+ * The moon line from the world card. Wide view floats this over a moon's sheet.
+ * @param {{ moon: object }} props
+ */
+function MapMoonCard({ moon }) {
+  const life = !!(moon.canSupportLife || moon.biosphere);
+  const tone = life ? C.HABITABLE : C.TEXT_DIM;
+  return (
+    <div className="world-map-card">
+      {moon.name ? <div className="world-map-card-name">{moon.name}</div> : null}
+      <div className="world-identity flex-row flex-wrap gap-md">
+        <span style={{ fontSize: 13, color: C.TEXT_FAINT }}>M{moon.index + 1}</span>
+        <span style={{ fontSize: 15, color: tone }}>{moon.type}</span>
+        {life && (
+          <span className="tag" style={{ background: `${C.HABITABLE}22`, border: `1px solid ${C.HABITABLE}55`, color: C.HABITABLE }}>
+            HABITABLE
+          </span>
+        )}
+        <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moon.description}</span>
+      </div>
+      {moon.biosphere?.label && (
+        <div style={{ marginTop: 6, fontSize: 13, color: C.TEXT_DIM }}>
+          BIOSPHERE: <span style={{ color: C.HABITABLE }}>{moon.biosphere.label}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * The identity line from the world card. Wide view floats this, not the sun plate.
  * @param {{ world: object, index: number, stars: Array }} props
  */
@@ -938,6 +967,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   const [moonWorldId, setMoonWorldId] = useState(null);
   const [moonPick, setMoonPick] = useState(null);
   const [mapWorldId, setMapWorldId] = useState(null);
+  const [mapMoonId, setMapMoonId] = useState(null);
   const [mapWide, setMapWide] = useState(false);
   const skyRef = useRef(null);
   const sideRef = useRef(null);
@@ -995,6 +1025,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     setMoonWorldId(null);
     setMoonPick(null);
     setMapWorldId(null);
+    setMapMoonId(null);
     setMapWide(false);
     systemViewRef.current = FIT;
   }, [system?.id]);
@@ -1013,16 +1044,24 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   }, [selectedId, moonWorldId, focusMoonId, system]);
 
   useEffect(() => {
-    if (mapWorldId && mapWorldId !== selectedId) {
+    if ((mapWorldId && mapWorldId !== selectedId) || (mapMoonId && mapWorldId !== selectedId)) {
       setMapWorldId(null);
+      setMapMoonId(null);
       setMapWide(false);
     }
-  }, [selectedId, mapWorldId]);
+  }, [selectedId, mapWorldId, mapMoonId]);
 
+  const mapMoon = mapMoonId
+    ? (moonWorld?.moons || []).find(moon => moon.id === mapMoonId && moonHasSurface(moon)) || null
+    : null;
   const mapOpen = !!(
-    mapWorldId
-    && !moonWorld
-    && worlds.some(world => world.id === mapWorldId && worldHasSurface(world))
+    mapMoon
+    || (
+      mapWorldId
+      && !mapMoonId
+      && !moonWorld
+      && worlds.some(world => world.id === mapWorldId && worldHasSurface(world))
+    )
   );
 
   useEffect(() => {
@@ -1148,7 +1187,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     };
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
-  }, [system?.id, alive, mapWorldId]);
+  }, [system?.id, alive, mapWorldId, mapMoonId]);
 
   useEffect(() => {
     const sky = skyRef.current;
@@ -1172,7 +1211,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     if (side) observer.observe(side);
     measure();
     return () => observer.disconnect();
-  }, [alive, system?.id, mapWorldId]);
+  }, [alive, system?.id, mapWorldId, mapMoonId]);
 
   if (!frame) return null;
 
@@ -1183,8 +1222,13 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   const selectedWorld = worlds.find(world => world.id === selectedId) || null;
   const moonTarget = selectedWorld?.moons?.length ? selectedWorld : null;
   const surfaceTarget = selectedWorld && worldHasSurface(selectedWorld) ? selectedWorld : null;
+  const pickedMoon = lunar && moonPick
+    ? (moonWorld?.moons || []).find(moon => moon.id === moonPick) || null
+    : null;
+  const moonSurface = moonHasSurface(pickedMoon) ? pickedMoon : null;
   const mapWorld = mapWorldId ? worlds.find(world => world.id === mapWorldId) || null : null;
-  const showingMap = !!(mapWorld && worldHasSurface(mapWorld) && !lunar);
+  const mapBody = mapMoon ? moonMapBody(mapMoon, moonWorld) : mapWorld;
+  const showingMap = !!(mapMoon || (mapWorld && worldHasSurface(mapWorld) && !lunar && !mapMoonId));
   const focusMoon = lunar
     ? (moonWorld?.moons || []).find(moon => moon.id === focusId) || null
     : null;
@@ -1220,23 +1264,44 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   }
 
   function enterMap() {
+    if (moonSurface) {
+      stopFocus();
+      setHoverId(null);
+      setMapWide(false);
+      setMapWorldId(moonWorld.id);
+      setMapMoonId(moonSurface.id);
+      return;
+    }
     if (!surfaceTarget) return;
     stopFocus();
     setMoonWorldId(null);
     setMoonPick(null);
     setHoverId(null);
+    setMapMoonId(null);
     setMapWorldId(surfaceTarget.id);
   }
 
   function leaveMap() {
-    setMapWorldId(null);
     setMapWide(false);
+    if (mapMoonId) {
+      setMapMoonId(null);
+      return;
+    }
+    setMapWorldId(null);
+  }
+
+  function leaveToSystem() {
+    setMapWide(false);
+    setMapMoonId(null);
+    setMapWorldId(null);
+    if (moonWorldId) leaveMoons(false);
   }
 
   function enterMoons() {
     if (!moonTarget) return;
     stopFocus();
     setMapWorldId(null);
+    setMapMoonId(null);
     setMapWide(false);
     systemViewRef.current = viewRef.current;
     setMoonPick(null);
@@ -1404,7 +1469,9 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   const plate = `translate(${origin.x} ${origin.y}) scale(${view.z}) translate(${view.x / view.z} ${view.y / view.z}) translate(${-origin.x} ${-origin.y})`;
 
   const skyLabel = showingMap
-    ? `Map of ${mapWorld.name || mapWorld.worldType}. System returns to the star system.`
+    ? mapMoon
+      ? `Map of ${mapBody.name}. Moons returns to the moons. System returns to the star system.`
+      : `Map of ${mapWorld.name || mapWorld.worldType}. System returns to the star system.`
     : lunar
       ? `Moons of ${moonWorld?.name || moonWorld?.worldType || 'the selected world'}. Drag to pan. Scroll to zoom. System returns to the star system. Fit returns and fits it.`
       : 'System orrery. Drag to pan. Scroll or use the zoom controls. Raise the view to see a tilted orbit. Double-click empty sky to fit.';
@@ -1415,7 +1482,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
       <div className="orrery-stage" tabIndex={0} onKeyDown={onKey}>
         {showingMap ? (
           <WorldMap
-            world={mapWorld}
+            world={mapBody}
             seed={system.seed || system.id || ''}
             wide={mapWide}
             onToggleWide={() => setMapWide(current => !current)}
@@ -1910,15 +1977,46 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
         )}
         {(showingMap || lunar || moonTarget || surfaceTarget) && (
           <div className={showingMap || lunar ? 'orrery-nav orrery-layer orrery-layer--back' : 'orrery-nav orrery-layer'}>
-            {showingMap || lunar ? (
-              <button
-                type="button"
-                onClick={showingMap ? leaveMap : () => leaveMoons(false)}
-                aria-label="Return to the system"
-                title="Return to the system"
-              >
-                SYSTEM
-              </button>
+            {showingMap && mapMoon ? (
+              <>
+                <button
+                  type="button"
+                  onClick={leaveMap}
+                  aria-label="Return to the moons"
+                  title="Return to the moons"
+                >
+                  MOONS
+                </button>
+                <button
+                  type="button"
+                  onClick={leaveToSystem}
+                  aria-label="Return to the system"
+                  title="Return to the system"
+                >
+                  SYSTEM
+                </button>
+              </>
+            ) : showingMap || lunar ? (
+              <>
+                <button
+                  type="button"
+                  onClick={showingMap ? leaveMap : () => leaveMoons(false)}
+                  aria-label="Return to the system"
+                  title="Return to the system"
+                >
+                  SYSTEM
+                </button>
+                {moonSurface && (
+                  <button
+                    type="button"
+                    onClick={enterMap}
+                    aria-label={`Show the map of ${moonSurface.name || moonSurface.type}`}
+                    title="Show the map"
+                  >
+                    MAP
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 {moonTarget && (
@@ -1972,18 +2070,22 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
       <div
         className="orrery-side"
         ref={sideRef}
-        style={mapWide && showingMap ? { borderLeft: `4px solid ${ZONE_COLORS[mapWorld.zone] || C.PRIMARY}` } : undefined}
+        style={mapWide && showingMap ? { borderLeft: `4px solid ${ZONE_COLORS[mapBody.zone] || C.PRIMARY}` } : undefined}
       >
         {mapWide && showingMap ? (
-          <MapWorldCard
-            world={mapWorld}
-            index={Math.max(0, worlds.findIndex(world => world.id === mapWorld.id))}
-            stars={system.stars}
-          />
+          mapMoon ? (
+            <MapMoonCard moon={mapMoon} />
+          ) : (
+            <MapWorldCard
+              world={mapWorld}
+              index={Math.max(0, worlds.findIndex(world => world.id === mapWorld.id))}
+              stars={system.stars}
+            />
+          )
         ) : (
           <>
             <div className="orrery-readout">
-              <span>{showingMap ? [mapWorld.name, mapWorld.worldType, mapWorld.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
+              <span>{showingMap ? [mapBody.name, mapBody.worldType, mapBody.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
               <span className="orrery-readout-focus">{readout}</span>
             </div>
             {selectedWorld && (

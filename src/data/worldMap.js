@@ -1,3 +1,5 @@
+import { typeTemperatureMod } from './stellarData.js';
+
 // A world's ground, drawn from the card it already has.
 //
 // Elevation is seeded noise on a sphere, so the date line is a place a
@@ -41,6 +43,40 @@ export function worldHasSurface(world) {
   return !!(world && SURFACE.has(world.worldType));
 }
 
+/**
+ * A terrestrial moon is a world with ground. The other moon types are
+ * rock, ice, or a hidden ocean, and they do not get a sheet.
+ * @param {{ type?: string }} moon
+ */
+export function moonHasSurface(moon) {
+  return moon?.type === 'Terrestrial';
+}
+
+/**
+ * The moon's card, in the shape the sheet already draws. Thin air and
+ * possible surface water are the terrestrial-moon description. The
+ * temperature is the parent's orbit with the parent's type shift removed,
+ * so a giant's cold envelope does not freeze its moon.
+ * @param {object} moon
+ * @param {object} parent
+ */
+export function moonMapBody(moon, parent) {
+  const parentTemp = Number.isFinite(parent?.temperature) ? parent.temperature : 0;
+  return {
+    mapSlot: `${parent?.index ?? 0}:m${moon?.index ?? 0}`,
+    index: moon?.index ?? 0,
+    name: moon?.name || `M${(moon?.index ?? 0) + 1}`,
+    worldType: 'Terrestrial',
+    hydrosphere: 'possible surface water',
+    atmosphere: 'Thin',
+    temperature: Math.round(parentTemp - typeTemperatureMod(parent?.worldType)),
+    tidallyLocked: false,
+    zone: parent?.zone,
+    description: moon?.description || '',
+    biosphere: moon?.biosphere || null,
+  };
+}
+
 const cache = new Map();
 
 /**
@@ -61,7 +97,7 @@ function mapKey(world, seed) {
   return [
     MAP_VERSION,
     seed || '',
-    world.index ?? 0,
+    world.mapSlot ?? world.index ?? 0,
     world.worldType || '',
     world.hydrosphere || '',
     world.temperature ?? '',
@@ -206,6 +242,7 @@ function seaTarget(kind, hydro) {
   if (/moderate/i.test(label)) return 0.5;
   if (/wet/i.test(label)) return 0.8;
   if (/oceanic/i.test(label)) return 0.94;
+  if (/possible surface water/i.test(label)) return 0.12;
   if (kind === 'ice-cap') return 0.15;
   if (kind === 'desert') return 0.08;
   return 0.4;
@@ -338,7 +375,7 @@ function riverMask(heights, sea, kind, hydro, cardTemp, locked) {
     if (sink >= 0) flow[sink] += flow[index];
   }
 
-  const dry = kind === 'desert' || /arid/i.test(String(hydro || ''));
+  const dry = kind === 'desert' || /arid|possible surface water/i.test(String(hydro || ''));
   const scarce = /dry/i.test(String(hydro || ''));
   const gain = dry ? 3.2 : scarce ? 1.8 : 1;
   const limit = WIDTH * 0.1 * gain;

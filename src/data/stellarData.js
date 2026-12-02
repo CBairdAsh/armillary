@@ -443,20 +443,28 @@ export const CIRCUMBINARY_CHANCE = 0.25; // 25% chance per binary/triple system
 // star. Folding L in a second time made dim stars too cold and bright
 // stars too hot, and the habitability check then rejected worlds the
 // zone had already accepted.
-export function estimateTemperature(worldType, zone, luminosity, orbitalAU = null, hz = null) {
-  const modByType = {
-    'Desert':         +30,
-    'Ocean Planet':   -10,
-    'Ice Planet':     -60,
-    'Hycean':         +20,
-    'Chthonian':      +400,
-    'Gas Giant':      -100,
-    'Ice Giant':      -150,
-    'Pulsar Planet':  +80,
-    'Disintegrating': +120,
-    'default':        0,
-  };
+const TYPE_TEMPERATURE_MOD = {
+  'Desert':         30,
+  'Ocean Planet':   -10,
+  'Ice Planet':     -60,
+  'Hycean':         20,
+  'Chthonian':      400,
+  'Gas Giant':      -100,
+  'Ice Giant':      -150,
+  'Pulsar Planet':  80,
+  'Disintegrating': 120,
+};
 
+/**
+ * The type's own temperature shift. A moon undoes its parent's shift
+ * and keeps the orbit's insolation.
+ * @param {string} worldType
+ */
+export function typeTemperatureMod(worldType) {
+  return TYPE_TEMPERATURE_MOD[worldType] ?? 0;
+}
+
+export function estimateTemperature(worldType, zone, luminosity, orbitalAU = null, hz = null) {
   let base;
   if (orbitalAU != null && hz && hz.inner > 0) {
     const au = Math.max(orbitalAU, 0.02);
@@ -469,8 +477,7 @@ export function estimateTemperature(worldType, zone, luminosity, orbitalAU = nul
     base = (baseByZone[zone] || 0) + Math.log10(luminosity || 1) * 15;
   }
 
-  const mod = modByType[worldType] ?? modByType.default;
-  return Math.round(base + mod);
+  return Math.round(base + typeTemperatureMod(worldType));
 }
 
 // ─── CRUSH DEBRIS ─────────────────────────────────────────────────────────────
