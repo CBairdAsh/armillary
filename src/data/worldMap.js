@@ -9,7 +9,8 @@ import { typeTemperatureMod } from './stellarData.js';
 // eye sees. It does not move the shore, the ice, or the rivers. Ice
 // follows the card's temperature, or the dayside of a tidal lock.
 // A terrestrial body keeps its rock when the orbit is cold. The sea
-// freezes and the poles cap. An ice sheet is a different card.
+// freezes and the poles cap. The card says so. An ice sheet is a
+// different card.
 // Rivers are downhill flow, not painted strokes. Gas giants and belts
 // never get here.
 
@@ -66,17 +67,76 @@ export function moonHasSurface(moon) {
 }
 
 /**
- * The moon's card, in the shape the sheet already draws. The temperature
- * is the parent's orbit with the parent's type shift removed, so a giant's
- * cold envelope does not freeze a rocky or terrestrial moon. A volcanic
+ * Orbit temperature at the parent, with the parent's type shift removed.
+ * A giant's cold envelope does not get applied twice. The orbit itself
+ * still freezes or boils a terrestrial moon's water.
+ * @param {object} parent
+ */
+export function moonOrbitTemperature(parent) {
+  const parentTemp = Number.isFinite(parent?.temperature) ? parent.temperature : 0;
+  return Math.round(parentTemp - typeTemperatureMod(parent?.worldType));
+}
+
+/**
+ * The sentence on the moon's card. A terrestrial moon's water follows
+ * the orbit, and the sheet is drawn from that same sentence.
+ * @param {object} moon
+ * @param {object} parent
+ */
+export function moonDetailLine(moon, parent) {
+  return moonGround(moon, parent).line;
+}
+
+/**
+ * Liquid water can stand at the equator down to this orbit temperature.
+ * Hotter than the upper bound, the thin air cannot hold it.
+ */
+const TERRESTRIAL_WATER_COLD = -23;
+const TERRESTRIAL_WATER_HOT = 80;
+
+function terrestrialWater(orbit) {
+  if (orbit > TERRESTRIAL_WATER_HOT) {
+    return {
+      line: 'Substantial rocky body with thin atmosphere, surface too hot for liquid water',
+      hydrosphere: 'None',
+      groundNote: 'too hot for liquid water',
+    };
+  }
+  if (orbit < TERRESTRIAL_WATER_COLD) {
+    return {
+      line: 'Substantial rocky body with thin atmosphere, surface water frozen',
+      hydrosphere: 'possible surface water',
+      groundNote: 'surface water frozen',
+    };
+  }
+  return {
+    line: 'Substantial rocky body with thin atmosphere, possible surface water',
+    hydrosphere: 'possible surface water',
+    groundNote: '',
+  };
+}
+
+function moonGround(moon, parent) {
+  const catalog = MOON_GROUND[moon?.type] || MOON_GROUND.Rocky;
+  const orbit = moonOrbitTemperature(parent);
+  if (moon?.type === 'Terrestrial') {
+    return { ...catalog, ...terrestrialWater(orbit), orbit };
+  }
+  return {
+    ...catalog,
+    line: moon?.description || '',
+    orbit,
+  };
+}
+
+/**
+ * The moon's card, in the shape the sheet already draws. A volcanic
  * moon is lava anyway: the card says tidal heat, not the orbit.
  * @param {object} moon
  * @param {object} parent
  */
 export function moonMapBody(moon, parent) {
-  const ground = MOON_GROUND[moon?.type] || MOON_GROUND.Rocky;
-  const parentTemp = Number.isFinite(parent?.temperature) ? parent.temperature : 0;
-  const orbit = Math.round(parentTemp - typeTemperatureMod(parent?.worldType));
+  const ground = moonGround(moon, parent);
   return {
     mapSlot: `${parent?.index ?? 0}:m${moon?.index ?? 0}`,
     index: moon?.index ?? 0,
@@ -86,10 +146,10 @@ export function moonMapBody(moon, parent) {
     hydrosphere: ground.hydrosphere || '',
     groundNote: ground.groundNote || '',
     atmosphere: ground.atmosphere,
-    temperature: ground.surface === 'lava' ? Math.max(orbit, 400) : orbit,
+    temperature: ground.surface === 'lava' ? Math.max(ground.orbit, 400) : ground.orbit,
     tidallyLocked: false,
     zone: parent?.zone,
-    description: moon?.description || '',
+    description: ground.line,
     biosphere: moon?.biosphere || null,
   };
 }
@@ -255,6 +315,7 @@ function seaTarget(kind, hydro) {
   const label = String(hydro || '');
   if (kind === 'lava' || kind === 'rock' || kind === 'subsurface') return 0;
   if (kind === 'ice-sheet') return 0;
+  if (/^(none|n\/a)$/i.test(label.trim())) return 0;
   if (kind === 'ocean') return 0.985;
   if (/arid/i.test(label)) return 0.03;
   if (/dry \(5-20/i.test(label)) return 0.12;
@@ -308,10 +369,13 @@ function isIce(kind, height, sea, temp, v) {
 }
 
 function colorAt(kind, height, sea, iced, wet, verdant) {
+  if (iced && wet) {
+    const depth = clamp01((sea - height) / 0.45);
+    return [138 + (1 - depth) * 28, 176 + (1 - depth) * 20, 206 + (1 - depth) * 16];
+  }
   if (iced) {
     const rise = clamp01((height - sea) / 0.5);
-    const blue = wet ? 18 : 0;
-    return [200 + rise * 30 - blue, 214 + rise * 22, 224 + rise * 16];
+    return [200 + rise * 30, 214 + rise * 22, 224 + rise * 16];
   }
   if (wet) {
     const depth = clamp01((sea - height) / 0.45);

@@ -19,7 +19,7 @@ import { ringDiscUrl } from '../data/ringDisc.js';
 import { asteroidFieldUrl } from '../data/asteroidField.js';
 import { cometSpriteUrl } from '../data/cometSprite.js';
 import { dustTailUrl } from '../data/dustTail.js';
-import { moonHasSurface, moonMapBody, worldHasSurface } from '../data/worldMap.js';
+import { moonDetailLine, moonHasSurface, moonMapBody, worldHasSurface } from '../data/worldMap.js';
 import WorldMap from './WorldMap.jsx';
 import { plumeUrl } from '../data/plume.js';
 import { starDiscUrl } from '../data/starDisc.js';
@@ -793,9 +793,9 @@ function mapCardBits(world, stars) {
 
 /**
  * The moon line from the world card. Wide view floats this over a moon's sheet.
- * @param {{ moon: object }} props
+ * @param {{ moon: object, parent: object }} props
  */
-function MapMoonCard({ moon }) {
+function MapMoonCard({ moon, parent }) {
   const life = !!(moon.canSupportLife || moon.biosphere);
   const tone = life ? C.HABITABLE : C.TEXT_DIM;
   return (
@@ -809,7 +809,7 @@ function MapMoonCard({ moon }) {
             HABITABLE
           </span>
         )}
-        <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moon.description}</span>
+        <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moonDetailLine(moon, parent)}</span>
       </div>
       {moon.biosphere?.label && (
         <div style={{ marginTop: 6, fontSize: 13, color: C.TEXT_DIM }}>
@@ -2048,7 +2048,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
       >
         {mapWide && showingMap ? (
           mapMoon ? (
-            <MapMoonCard moon={mapMoon} />
+            <MapMoonCard moon={mapMoon} parent={moonWorld} />
           ) : (
             <MapWorldCard
               world={mapWorld}
@@ -2059,7 +2059,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
         ) : (
           <>
             <div className="orrery-readout">
-              <span>{showingMap ? [mapBody.name, mapBody.worldType, mapBody.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
+              <span>{showingMap ? [mapBody.name, mapBody.worldType, mapBody.groundNote || mapBody.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
               <span className="orrery-readout-focus">{readout}</span>
             </div>
             {selectedWorld && (

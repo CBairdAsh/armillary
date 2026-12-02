@@ -10,6 +10,7 @@ import BootSequence from './components/BootSequence.jsx';
 import { MarkSlot, WorldMark, worldMarkKind } from './components/WorldMarks.jsx';
 import Orrery from './components/Orrery.jsx';
 import { apparentSuns, KUIPER_ID, sunMeasure } from './data/orrery.js';
+import { moonDetailLine } from './data/worldMap.js';
 import UpdateNotice, { releaseAlreadySeen, markReleaseSeen } from './components/UpdateNotice.jsx';
 import { KOFI_URL, SUBSTACK_URL, LIVE_URL, LINKTREE, APP_VERSION } from './config.js';
 
@@ -469,7 +470,7 @@ function InsertSlot({ slot, armed, onArm, onConfirm, onCancel }) {
   );
 }
 
-function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRename, onRenameSpecies, onGenerateSpecies }) {
+function MoonLifeBlock({ moon, parent, unbound, selected = false, onSelect, onRename, onRenameSpecies, onGenerateSpecies }) {
   const species = moon.species || [];
   return (
     <div
@@ -499,7 +500,7 @@ function MoonLifeBlock({ moon, unbound, selected = false, onSelect, onRename, on
           <button type="button" onClick={onGenerateSpecies} style={navBtn(false, C.HABITABLE, true)}>↻ Regen Species</button>
         )}
       </div>
-      <div style={{ fontSize: 12, color: C.TEXT_DIM, marginBottom: 6 }}>{moon.description}</div>
+      <div style={{ fontSize: 12, color: C.TEXT_DIM, marginBottom: 6 }}>{moonDetailLine(moon, parent)}</div>
       {moon.biosphere?.label && (
         <div style={{ marginBottom: 6, fontSize: 13, color: C.TEXT_DIM }}>
           BIOSPHERE: <span style={{ color: C.HABITABLE }}>{moon.biosphere.label}</span>
@@ -825,7 +826,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                               quiet={!moon.name}
                             />
                             <Tag color={C.TEXT_DIM}>{moon.type}</Tag>
-                            <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moon.description}</span>
+                            <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{moonDetailLine(moon, world)}</span>
                           </div>
                         ))}
                       </div>
@@ -843,6 +844,7 @@ function WorldCard({ world, index, worlds = [], stars = [], separation = null, s
                           <MoonLifeBlock
                             key={moon.id}
                             moon={moon}
+                            parent={world}
                             unbound={unbound}
                             selected={moon.id === focusedMoonId}
                             onSelect={() => onSelectMoon?.(world.id, moon.id)}
