@@ -8,6 +8,8 @@ import { typeTemperatureMod } from './stellarData.js';
 // hydrosphere band on the card. The fine noise sharpens the relief the
 // eye sees. It does not move the shore, the ice, or the rivers. Ice
 // follows the card's temperature, or the dayside of a tidal lock.
+// A terrestrial body keeps its rock when the orbit is cold. The sea
+// freezes and the poles cap. An ice sheet is a different card.
 // Rivers are downhill flow, not painted strokes. Gas giants and belts
 // never get here.
 
@@ -293,9 +295,14 @@ function isIce(kind, height, sea, temp, v) {
     const lat = Math.abs(v - 0.5) * 2;
     return lat > 0.75 && temp < -20;
   }
-  if (temp <= 0) return true;
   const lat = Math.abs(v - 0.5) * 2;
   if (kind === 'ice-cap' && lat > 0.62) return true;
+  if (kind === 'terrestrial') {
+    if (lat > 0.72 && temp < 0) return true;
+    const rise = (height - sea) / Math.max(0.2, 1 - sea);
+    return rise > 0.72 && temp < 8;
+  }
+  if (temp <= 0) return true;
   const rise = (height - sea) / Math.max(0.2, 1 - sea);
   return rise > 0.72 && temp < 8;
 }

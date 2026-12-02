@@ -1290,13 +1290,6 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     setMapWorldId(null);
   }
 
-  function leaveToSystem() {
-    setMapWide(false);
-    setMapMoonId(null);
-    setMapWorldId(null);
-    if (moonWorldId) leaveMoons(false);
-  }
-
   function enterMoons() {
     if (!moonTarget) return;
     stopFocus();
@@ -1977,36 +1970,17 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
         )}
         {(showingMap || lunar || moonTarget || surfaceTarget) && (
           <div className={showingMap || lunar ? 'orrery-nav orrery-layer orrery-layer--back' : 'orrery-nav orrery-layer'}>
-            {showingMap && mapMoon ? (
-              <>
-                <button
-                  type="button"
-                  onClick={leaveMap}
-                  aria-label="Return to the moons"
-                  title="Return to the moons"
-                >
-                  MOONS
-                </button>
-                <button
-                  type="button"
-                  onClick={leaveToSystem}
-                  aria-label="Return to the system"
-                  title="Return to the system"
-                >
-                  SYSTEM
-                </button>
-              </>
-            ) : showingMap || lunar ? (
+            {showingMap || lunar ? (
               <>
                 <button
                   type="button"
                   onClick={showingMap ? leaveMap : () => leaveMoons(false)}
-                  aria-label="Return to the system"
-                  title="Return to the system"
+                  aria-label={mapMoon ? 'Return to the moons' : 'Return to the system'}
+                  title={mapMoon ? 'Return to the moons' : 'Return to the system'}
                 >
                   SYSTEM
                 </button>
-                {moonSurface && (
+                {!showingMap && moonSurface && (
                   <button
                     type="button"
                     onClick={enterMap}
