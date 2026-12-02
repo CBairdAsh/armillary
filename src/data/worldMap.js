@@ -7,8 +7,10 @@ import { typeTemperatureMod } from './stellarData.js';
 // sphere. Sea level is chosen so the flooded area lands in the
 // hydrosphere band on the card. The fine noise, and a closer octave
 // used only for shading, sharpen the relief the eye sees. They do not
-// move the shore, the ice, or the rivers. Ice
-// follows the card's temperature, or the dayside of a tidal lock.
+// move the shore, the ice, or the rivers. Ice follows the card's
+// temperature, or the dayside of a tidal lock.
+// A hycean world's hydrogen blanket carries heat, so the lock does not
+// freeze the ocean the card calls warm.
 // A terrestrial body keeps its rock when the orbit is cold. The sea
 // freezes and the poles cap. The card says so. An ice sheet is a
 // different card.
@@ -188,6 +190,7 @@ function renderWorldMap(world, seed) {
   const kind = surfaceKind(world);
   const target = seaTarget(kind, world.hydrosphere);
   const locked = !!world.tidallyLocked;
+  const blanketed = world.worldType === 'Hycean';
   const cardTemp = Number.isFinite(world.temperature) ? world.temperature : 0;
   const noise = makeNoise(mapSeed(world, seed));
   const count = WIDTH * HEIGHT;
@@ -222,9 +225,13 @@ function renderWorldMap(world, seed) {
     }
   }
 
-  const sea = target <= 0 ? minHeight(heights) - 1 : levelForSea(heights, weights, weightSum, target);
+  const sea = target <= 0
+    ? minHeight(heights) - 1
+    : target >= 1
+      ? maxHeight(heights) + 1
+      : levelForSea(heights, weights, weightSum, target);
   const rivers = allowsRivers(world, kind)
-    ? riverMask(heights, sea, kind, world.hydrosphere, cardTemp, locked)
+    ? riverMask(heights, sea, kind, world.hydrosphere, cardTemp, locked, blanketed)
     : null;
   const rgba = new Uint8ClampedArray(count * 4);
   let seaArea = 0;
@@ -237,7 +244,7 @@ function renderWorldMap(world, seed) {
       const index = y * WIDTH + x;
       const height = heights[index];
       const wet = height < sea;
-      const temp = temperatureAt(x / WIDTH, v, cardTemp, locked);
+      const temp = temperatureAt(x / WIDTH, v, cardTemp, locked, blanketed);
       const iced = isIce(kind, height, sea, temp, v);
       const channel = !wet && !iced && rivers && rivers[index] === 1;
       const field = wet ? form : relief;
@@ -323,7 +330,7 @@ function seaTarget(kind, hydro) {
   if (kind === 'lava' || kind === 'rock' || kind === 'subsurface') return 0;
   if (kind === 'ice-sheet') return 0;
   if (/^(none|n\/a)$/i.test(label.trim())) return 0;
-  if (kind === 'ocean') return 0.985;
+  if (kind === 'ocean') return 1;
   if (/arid/i.test(label)) return 0.03;
   if (/dry \(5-20/i.test(label)) return 0.12;
   if (/dry/i.test(label)) return 0.18;
@@ -343,11 +350,12 @@ function allowsRivers(world, kind) {
   return true;
 }
 
-function temperatureAt(u, v, cardTemp, locked) {
+function temperatureAt(u, v, cardTemp, locked, blanketed) {
   if (locked) {
     const lon = (u - 0.5) * Math.PI * 2;
     const lat = (v - 0.5) * Math.PI;
     const facing = Math.cos(lat) * Math.cos(lon);
+    if (blanketed) return cardTemp + 12 * facing;
     const day = Math.max(0, facing);
     return cardTemp + 90 * (day - 0.3) - 50 * (1 - day);
   }
@@ -459,7 +467,7 @@ function shadeAt(heights, x, y) {
   return Math.min(1.22, Math.max(0.3, 0.4 + lamp * 0.82));
 }
 
-function riverMask(heights, sea, kind, hydro, cardTemp, locked) {
+function riverMask(heights, sea, kind, hydro, cardTemp, locked, blanketed) {
   const count = heights.length;
   const down = new Int32Array(count);
   down.fill(-1);
@@ -507,7 +515,7 @@ function riverMask(heights, sea, kind, hydro, cardTemp, locked) {
     for (let x = 0; x < WIDTH; x += 1) {
       const index = y * WIDTH + x;
       if (heights[index] < sea || flow[index] < limit) continue;
-      const temp = temperatureAt(x / WIDTH, v, cardTemp, locked);
+      const temp = temperatureAt(x / WIDTH, v, cardTemp, locked, blanketed);
       if (temp > 0 && temp < 80) mask[index] = 1;
     }
   }
@@ -544,6 +552,14 @@ function minHeight(heights) {
     if (heights[i] < low) low = heights[i];
   }
   return low;
+}
+
+function maxHeight(heights) {
+  let high = -Infinity;
+  for (let i = 0; i < heights.length; i += 1) {
+    if (heights[i] > high) high = heights[i];
+  }
+  return high;
 }
 
 function strokeHexGrid(ctx, width, height) {
