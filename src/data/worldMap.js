@@ -43,33 +43,48 @@ export function worldHasSurface(world) {
   return !!(world && SURFACE.has(world.worldType));
 }
 
+// Every moon in the catalog is a solid body. The ground is the card's
+// description, not a second roll.
+const MOON_GROUND = {
+  Rocky: { surface: 'rock', atmosphere: 'None' },
+  Icy: { surface: 'ice-sheet', atmosphere: 'None' },
+  'Subsurface Ocean': { surface: 'ice-sheet', atmosphere: 'None', groundNote: 'ice shell' },
+  Cryovolcanic: { surface: 'ice-sheet', atmosphere: 'Trace', groundNote: 'geysers' },
+  Volcanic: { surface: 'lava', atmosphere: 'Trace', groundNote: 'lava' },
+  Terrestrial: { surface: 'terrestrial', hydrosphere: 'possible surface water', atmosphere: 'Thin' },
+  'Thin Atmosphere': { surface: 'ice-sheet', atmosphere: 'Trace', groundNote: 'frozen ground' },
+};
+
 /**
- * A terrestrial moon is a world with ground. The other moon types are
- * rock, ice, or a hidden ocean, and they do not get a sheet.
+ * A moon with a listed type has ground. Gas envelopes are worlds, not moons.
  * @param {{ type?: string }} moon
  */
 export function moonHasSurface(moon) {
-  return moon?.type === 'Terrestrial';
+  return !!(moon && MOON_GROUND[moon.type]);
 }
 
 /**
- * The moon's card, in the shape the sheet already draws. Thin air and
- * possible surface water are the terrestrial-moon description. The
- * temperature is the parent's orbit with the parent's type shift removed,
- * so a giant's cold envelope does not freeze its moon.
+ * The moon's card, in the shape the sheet already draws. The temperature
+ * is the parent's orbit with the parent's type shift removed, so a giant's
+ * cold envelope does not freeze a rocky or terrestrial moon. A volcanic
+ * moon is lava anyway: the card says tidal heat, not the orbit.
  * @param {object} moon
  * @param {object} parent
  */
 export function moonMapBody(moon, parent) {
+  const ground = MOON_GROUND[moon?.type] || MOON_GROUND.Rocky;
   const parentTemp = Number.isFinite(parent?.temperature) ? parent.temperature : 0;
+  const orbit = Math.round(parentTemp - typeTemperatureMod(parent?.worldType));
   return {
     mapSlot: `${parent?.index ?? 0}:m${moon?.index ?? 0}`,
     index: moon?.index ?? 0,
     name: moon?.name || `M${(moon?.index ?? 0) + 1}`,
-    worldType: 'Terrestrial',
-    hydrosphere: 'possible surface water',
-    atmosphere: 'Thin',
-    temperature: Math.round(parentTemp - typeTemperatureMod(parent?.worldType)),
+    worldType: moon?.type || 'Rocky',
+    surface: ground.surface,
+    hydrosphere: ground.hydrosphere || '',
+    groundNote: ground.groundNote || '',
+    atmosphere: ground.atmosphere,
+    temperature: ground.surface === 'lava' ? Math.max(orbit, 400) : orbit,
     tidallyLocked: false,
     zone: parent?.zone,
     description: moon?.description || '',
@@ -211,7 +226,9 @@ export function mapFileName(world) {
 }
 
 function mapCaption(world) {
-  return [world.name, world.worldType, world.hydrosphere].filter(Boolean).join('  ·  ');
+  const hydro = String(world.hydrosphere || '').trim();
+  const note = world.groundNote || (hydro && !/^(none|n\/a)$/i.test(hydro) ? hydro : '');
+  return [world.name, world.worldType, note].filter(Boolean).join('  ·  ');
 }
 
 function mapSeed(world, seed) {
@@ -219,6 +236,7 @@ function mapSeed(world, seed) {
 }
 
 function surfaceKind(world) {
+  if (world.surface) return world.surface;
   const hydro = String(world.hydrosphere || '');
   const type = world.worldType;
   if (/lava/i.test(hydro) || type === 'Chthonian') return 'lava';
@@ -268,7 +286,7 @@ function temperatureAt(u, v, cardTemp, locked) {
 }
 
 function isIce(kind, height, sea, temp, v) {
-  if (kind === 'lava') return false;
+  if (kind === 'lava' || kind === 'rock') return false;
   if (kind === 'subsurface' || kind === 'ice-sheet') return height >= sea;
   if (height < sea) return temp < -6;
   if (kind === 'desert') {
