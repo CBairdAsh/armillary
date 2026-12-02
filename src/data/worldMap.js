@@ -3,9 +3,11 @@
 // Elevation is seeded noise on a sphere, so the date line is a place a
 // river can cross. The sheet the user sees is the flat unwrap of that
 // sphere. Sea level is chosen so the flooded area lands in the
-// hydrosphere band on the card. Ice follows the card's temperature, or
-// the dayside of a tidal lock. Rivers are downhill flow, not painted
-// strokes. Gas giants and belts never get here.
+// hydrosphere band on the card. The fine noise sharpens the relief the
+// eye sees. It does not move the shore, the ice, or the rivers. Ice
+// follows the card's temperature, or the dayside of a tidal lock.
+// Rivers are downhill flow, not painted strokes. Gas giants and belts
+// never get here.
 
 const WIDTH = 1024;
 const HEIGHT = 512;
@@ -76,6 +78,7 @@ function renderWorldMap(world, seed) {
   const noise = makeNoise(mapSeed(world, seed));
   const count = WIDTH * HEIGHT;
   const heights = new Float32Array(count);
+  const relief = new Float32Array(count);
   const weights = new Float32Array(count);
   let weightSum = 0;
 
@@ -94,7 +97,9 @@ function renderWorldMap(world, seed) {
       const broad = fbm(noise, sx * 1.15, sy * 1.15, sz * 1.15, 3);
       const fine = fbm(noise, sx * 2.6 + 4, sy * 2.6, sz * 2.6, 2);
       const index = y * WIDTH + x;
-      heights[index] = broad * 0.86 + fine * 0.14;
+      const shape = broad * 0.86 + fine * 0.14;
+      heights[index] = shape;
+      relief[index] = shape + fine * 0.3;
       weights[index] = weight;
       weightSum += weight;
     }
@@ -118,11 +123,12 @@ function renderWorldMap(world, seed) {
       const temp = temperatureAt(x / WIDTH, v, cardTemp, locked);
       const iced = isIce(kind, height, sea, temp, v);
       const channel = !wet && !iced && rivers && rivers[index] === 1;
-      const shade = shadeAt(heights, x, y);
+      const ground = relief[index];
+      const shade = shadeAt(relief, x, y);
       const verdant = kind === 'terrestrial' && cardTemp > -8 && cardTemp < 55;
       const rgb = channel
         ? [46, 104, 150]
-        : colorAt(kind, height, sea, iced, wet, verdant);
+        : colorAt(kind, ground, sea, iced, wet, verdant);
       const lift = channel ? 1 : shade;
       const pixel = index * 4;
       rgba[pixel] = clampByte(rgb[0] * lift);
@@ -283,15 +289,15 @@ function shadeAt(heights, x, y) {
   const right = heights[row + ((x + 1) % WIDTH)];
   const up = heights[(y > 0 ? y - 1 : y) * WIDTH + x];
   const down = heights[(y < HEIGHT - 1 ? y + 1 : y) * WIDTH + x];
-  const dx = (right - left) * 14;
-  const dy = (down - up) * 14;
+  const dx = (right - left) * 26;
+  const dy = (down - up) * 26;
   const nx = -dx;
   const ny = -dy;
   const nz = 1;
   const len = Math.hypot(nx, ny, nz) || 1;
   const light = nx * -0.45 + ny * -0.55 + nz * 0.7;
   const lamp = light / (len * Math.hypot(-0.45, -0.55, 0.7));
-  return 0.55 + lamp * 0.5;
+  return Math.min(1.22, Math.max(0.3, 0.4 + lamp * 0.82));
 }
 
 function riverMask(heights, sea, kind, hydro, cardTemp, locked) {

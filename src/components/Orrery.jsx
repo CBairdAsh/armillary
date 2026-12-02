@@ -886,7 +886,7 @@ function starLabelSingle(system) {
  * do not change. Pitch is the camera, not an orbit's inclination.
  * Moons are a second plate. The wheel stays on whichever plate is up.
  */
-export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, litZones = [], onSelect, onSelectMoon, onClear }) {
+export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId = null, litZones = [], onSelect, onSelectMoon, onClear, onMapWide = () => {} }) {
   const hazeId = `kuiper-${svgId(useId())}`;
   const shellId = `shell-${svgId(useId())}`;
   const [hoverId, setHoverId] = useState(null);
@@ -895,6 +895,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   const [moonWorldId, setMoonWorldId] = useState(null);
   const [moonPick, setMoonPick] = useState(null);
   const [mapWorldId, setMapWorldId] = useState(null);
+  const [mapWide, setMapWide] = useState(false);
   const skyRef = useRef(null);
   const sideRef = useRef(null);
   const frameRef = useRef(null);
@@ -951,6 +952,7 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     setMoonWorldId(null);
     setMoonPick(null);
     setMapWorldId(null);
+    setMapWide(false);
     systemViewRef.current = FIT;
   }, [system?.id]);
 
@@ -968,8 +970,23 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
   }, [selectedId, moonWorldId, focusMoonId, system]);
 
   useEffect(() => {
-    if (mapWorldId && mapWorldId !== selectedId) setMapWorldId(null);
+    if (mapWorldId && mapWorldId !== selectedId) {
+      setMapWorldId(null);
+      setMapWide(false);
+    }
   }, [selectedId, mapWorldId]);
+
+  const mapOpen = !!(
+    mapWorldId
+    && !moonWorld
+    && worlds.some(world => world.id === mapWorldId && worldHasSurface(world))
+  );
+
+  useEffect(() => {
+    onMapWide(mapOpen && mapWide);
+  }, [mapOpen, mapWide, onMapWide]);
+
+  useEffect(() => () => onMapWide(false), [onMapWide]);
 
   function centerOf(plate) {
     const sky = skyRef.current;
@@ -1170,12 +1187,14 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
 
   function leaveMap() {
     setMapWorldId(null);
+    setMapWide(false);
   }
 
   function enterMoons() {
     if (!moonTarget) return;
     stopFocus();
     setMapWorldId(null);
+    setMapWide(false);
     systemViewRef.current = viewRef.current;
     setMoonPick(null);
     setHoverId(null);
@@ -1227,9 +1246,10 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     } else if (event.key === '0' || event.key === 'Home') {
       event.preventDefault();
       fitFrame();
-    } else if (event.key === 'Escape' && (showingMap || lunar)) {
+    } else if (event.key === 'Escape' && (mapWide || showingMap || lunar)) {
       event.preventDefault();
-      if (showingMap) leaveMap();
+      if (mapWide) setMapWide(false);
+      else if (showingMap) leaveMap();
       else leaveMoons(false);
     } else if (event.key === '[') {
       event.preventDefault();
@@ -1351,7 +1371,12 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
     <div className={dimmed ? 'orrery orrery--selected' : 'orrery'}>
       <div className="orrery-stage" tabIndex={0} onKeyDown={onKey}>
         {showingMap ? (
-          <WorldMap world={mapWorld} seed={system.seed || system.id || ''} />
+          <WorldMap
+            world={mapWorld}
+            seed={system.seed || system.id || ''}
+            wide={mapWide}
+            onToggleWide={() => setMapWide(current => !current)}
+          />
         ) : (
         <svg
           ref={skyRef}

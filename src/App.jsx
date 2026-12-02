@@ -1344,6 +1344,7 @@ export default function App() {
   const [pendingInsert, setPendingInsert] = useState(null);
   const [selection, setSelection] = useState(null);
   const [litZones, setLitZones] = useState([]);
+  const [mapWide, setMapWide] = useState(false);
   const [focusToken, setFocusToken] = useState(0);
   const [focusMoonId, setFocusMoonId] = useState(null);
   const clearPendingEdits = () => {
@@ -1743,7 +1744,7 @@ export default function App() {
           )}
           </div>
 
-          <div className="system-sheet">
+          <div className={mapWide ? 'system-sheet system-sheet--map-wide' : 'system-sheet'}>
           <div className="sheet-reference">
           <SystemOverview system={active} isNeighbor={isNeighbor} onBack={handleBack} onRename={handleRename}/>
 
@@ -1838,6 +1839,7 @@ export default function App() {
                 onSelect={id => selectWorld(id, 'orrery')}
                 onSelectMoon={(worldId, moonId) => selectMoon(worldId, moonId, 'orrery')}
                 onClear={() => setSelection(null)}
+                onMapWide={setMapWide}
               />
             )}
           </div>
