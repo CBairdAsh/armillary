@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { C, ZONE_COLORS } from '../tokens.js';
-import { worldYearLabel } from '../data/generator.js';
+import { worldSpinLabel, worldYearLabel } from '../data/generator.js';
+import { WORLD_TYPES } from '../data/stellarData.js';
+import { MarkSlot, worldMarkKind } from './WorldMarks.jsx';
 import {
   SOL_ANGULAR_DEGREES,
   apparentSuns,
@@ -778,6 +780,47 @@ function moonReadout(moon, world) {
   if (moon.biosphere?.label) bits.push(moon.biosphere.label);
   else if (moon.canSupportLife) bits.push('life-bearing');
   return bits.join(' · ');
+}
+
+function mapCardBits(world, stars) {
+  const bits = [world.orbitalAU > 0 ? `${world.orbitalAU} AU` : 'UNBOUND'];
+  const year = worldYearLabel(world, stars);
+  const spin = worldSpinLabel(world, stars);
+  if (year) bits.push(`year ${year}`);
+  if (spin) bits.push(spin);
+  return bits;
+}
+
+/**
+ * The identity line from the world card. Wide view floats this, not the sun plate.
+ * @param {{ world: object, index: number, stars: Array }} props
+ */
+function MapWorldCard({ world, index, stars }) {
+  const zoneInk = ZONE_COLORS[world.zone] || C.PRIMARY;
+  const zoneColor = world.zone === 'HABITABLE' ? zoneInk : C.PRIMARY;
+  const worldDef = WORLD_TYPES[world.worldType];
+  return (
+    <div className="world-map-card">
+      {world.name ? <div className="world-map-card-name">{world.name}</div> : null}
+      <div className="world-identity flex-row flex-wrap gap-md">
+        <span style={{ fontSize: 13, color: C.TEXT_FAINT }}>[{index + 1}]</span>
+        <span style={{ fontSize: 15, color: zoneColor }}>{world.worldType}</span>
+        <MarkSlot kind={worldMarkKind(world.worldType)} glyph={worldDef?.icon} size={15} />
+        <span className="tag" style={{ background: `${zoneColor}22`, border: `1px solid ${zoneColor}55`, color: zoneColor }}>
+          {world.zone.replace('_', ' ')}
+        </span>
+        <span style={{ fontSize: 12, color: C.TEXT_DIM }}>{mapCardBits(world, stars).join(' · ')}</span>
+        {world.isCircumbinary && <span className="tag" style={{ background: `${C.STAR_G}22`, border: `1px solid ${C.STAR_G}55`, color: C.STAR_G }}>★ CIRCUMBINARY</span>}
+        {world.worldType === 'Pulsar Planet' && world.orbitalAU > 0 && <span className="tag" style={{ background: `${C.STAR_NS}22`, border: `1px solid ${C.STAR_NS}55`, color: C.STAR_NS }}>★ PULSAR ORBIT</span>}
+        {world.debris && <span className="tag" style={{ background: `${zoneColor}22`, border: `1px solid ${zoneColor}55`, color: zoneColor }}>DEBRIS · {world.debris.toUpperCase()}</span>}
+        {world.isHabitable && <span className="tag" style={{ background: `${C.HABITABLE}22`, border: `1px solid ${C.HABITABLE}55`, color: C.HABITABLE }}>★ HABITABLE</span>}
+        {world.starlight === false && <span className="tag" style={{ background: `${C.COLD}22`, border: `1px solid ${C.COLD}55`, color: C.COLD }}>NO STARLIGHT</span>}
+        {world.tidallyLocked && <span className="tag" style={{ background: `${C.COLD}22`, border: `1px solid ${C.COLD}55`, color: C.COLD }}>⟳ TIDALLY LOCKED</span>}
+        {world.tidalResonance && <span className="tag" style={{ background: `${C.COLD}22`, border: `1px solid ${C.COLD}55`, color: C.COLD }}>⟳ RESONANCE</span>}
+        {world.biosignature && <span className="tag" style={{ background: `${world.biosignature.color}22`, border: `1px solid ${world.biosignature.color}55`, color: world.biosignature.color }}>🔬 {world.biosignature.shortLabel}</span>}
+      </div>
+    </div>
+  );
 }
 
 function SunPlate({ world, stars, separation }) {
@@ -1926,13 +1969,27 @@ export default function Orrery({ system, selectedId, focusToken = 0, focusMoonId
         </div>
         )}
       </div>
-      <div className="orrery-side" ref={sideRef}>
-        <div className="orrery-readout">
-          <span>{showingMap ? [mapWorld.name, mapWorld.worldType, mapWorld.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
-          <span className="orrery-readout-focus">{readout}</span>
-        </div>
-        {selectedWorld && (
-          <SunPlate world={selectedWorld} stars={system.stars} separation={system.separation} />
+      <div
+        className="orrery-side"
+        ref={sideRef}
+        style={mapWide && showingMap ? { borderLeft: `4px solid ${ZONE_COLORS[mapWorld.zone] || C.PRIMARY}` } : undefined}
+      >
+        {mapWide && showingMap ? (
+          <MapWorldCard
+            world={mapWorld}
+            index={Math.max(0, worlds.findIndex(world => world.id === mapWorld.id))}
+            stars={system.stars}
+          />
+        ) : (
+          <>
+            <div className="orrery-readout">
+              <span>{showingMap ? [mapWorld.name, mapWorld.worldType, mapWorld.hydrosphere].filter(Boolean).join(' · ') : [frame.span, frame.pair].filter(Boolean).join(' · ')}</span>
+              <span className="orrery-readout-focus">{readout}</span>
+            </div>
+            {selectedWorld && (
+              <SunPlate world={selectedWorld} stars={system.stars} separation={system.separation} />
+            )}
+          </>
         )}
       </div>
     </div>

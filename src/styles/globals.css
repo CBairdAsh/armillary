@@ -745,12 +745,20 @@ input, button, select, textarea {
   right: 12px;
   bottom: auto;
   left: auto;
-  width: min(300px, 42vw);
+  width: min(320px, 46vw);
   z-index: 2;
-  padding: 8px 10px 6px;
+  padding: 10px 12px;
   background: var(--color-panel);
   border: 1px solid var(--color-border);
   border-radius: 3px;
+}
+
+.world-map-card-name {
+  margin-bottom: 6px;
+  font-size: 16px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--color-text);
 }
 
 .orrery-plate {
