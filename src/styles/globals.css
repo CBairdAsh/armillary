@@ -641,6 +641,31 @@ input, button, select, textarea {
   border-color: var(--color-border-hi);
 }
 
+.world-map-sheet {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--color-bg);
+}
+
+.world-map-wait {
+  margin: 0;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.world-map-tools button[aria-pressed="true"] {
+  color: var(--color-text);
+  border-color: var(--color-border-hi);
+  background: rgba(123, 155, 175, 0.16);
+}
+
 .orrery-plate {
   animation: orrery-plate-in 280ms ease-out;
 }
