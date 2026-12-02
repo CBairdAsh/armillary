@@ -29,7 +29,7 @@ export default function UpdateNotice({ onBack }) {
         v{APP_VERSION}
       </div>
       <p style={{ margin: '0 0 14px', color: C.TEXT, fontSize: 13, lineHeight: 1.6 }}>
-        The Kuiper belt is a dust cloud. Names wait until you hover. A zone lights up when you ask for it.
+        Solid worlds and moons have a map. The sheet follows the card you already have.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
         {RELEASE_NOTES.map(note => (

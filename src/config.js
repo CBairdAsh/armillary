@@ -1,10 +1,10 @@
-export const APP_VERSION = '1.11.0';
+export const APP_VERSION = '1.12.0';
 
 // Shown on the What's New page. Bump APP_VERSION to mark the header button.
 export const RELEASE_NOTES = [
-  { label: 'Kuiper', detail: 'The Kuiper belt is a reddish dust cloud. Its name shows when you hover it. Click the belt or its card to bring it forward.' },
-  { label: 'Names', detail: 'A world, moon, or comet name waits until you hover or select it. The star name stays. An unnamed comet shows its catalog slot.' },
-  { label: 'Zones', detail: 'Inner, Habitable, Outer, and Fringe are buttons. Each one lights that band on the chart. The habitable zone stays off until you ask for it. The habitable count matches those worlds. A world card carries its zone color on the left edge.' },
+  { label: 'Map', detail: 'Select a solid world or moon. MAP opens a flat sheet of that body. SYSTEM returns to the plate you left. From a moon, that plate is the parent and its moons.' },
+  { label: 'Ground', detail: 'The sheet follows the card. Seas, ice, and rock match the hydrosphere and the temperature. A lock ices the nightside. A warm hycean ocean stays open. A cold terrestrial moon keeps its rock.' },
+  { label: 'Sheet', detail: 'HEX lays a grid on the same ground. DOWNLOAD saves a PNG. The frame icon opens the sheet across the width of the page.' },
 ];
 
 export const KOFI_URL     = 'https://ko-fi.com/cbash';
