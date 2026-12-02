@@ -5,8 +5,9 @@ import { typeTemperatureMod } from './stellarData.js';
 // Elevation is seeded noise on a sphere, so the date line is a place a
 // river can cross. The sheet the user sees is the flat unwrap of that
 // sphere. Sea level is chosen so the flooded area lands in the
-// hydrosphere band on the card. The fine noise sharpens the relief the
-// eye sees. It does not move the shore, the ice, or the rivers. Ice
+// hydrosphere band on the card. The fine noise, and a closer octave
+// used only for shading, sharpen the relief the eye sees. They do not
+// move the shore, the ice, or the rivers. Ice
 // follows the card's temperature, or the dayside of a tidal lock.
 // A terrestrial body keeps its rock when the orbit is cold. The sea
 // freezes and the poles cap. The card says so. An ice sheet is a
@@ -14,8 +15,8 @@ import { typeTemperatureMod } from './stellarData.js';
 // Rivers are downhill flow, not painted strokes. Gas giants and belts
 // never get here.
 
-const WIDTH = 1024;
-const HEIGHT = 512;
+const WIDTH = 2048;
+const HEIGHT = 1024;
 const MAP_VERSION = 1;
 
 const SURFACE = new Set([
@@ -166,7 +167,7 @@ export function buildWorldMap(world, seed) {
   if (cached) return cached;
   const map = renderWorldMap(world, seed);
   cache.set(key, map);
-  if (cache.size > 6) cache.delete(cache.keys().next().value);
+  if (cache.size > 3) cache.delete(cache.keys().next().value);
   return map;
 }
 
@@ -191,6 +192,7 @@ function renderWorldMap(world, seed) {
   const noise = makeNoise(mapSeed(world, seed));
   const count = WIDTH * HEIGHT;
   const heights = new Float32Array(count);
+  const form = new Float32Array(count);
   const relief = new Float32Array(count);
   const weights = new Float32Array(count);
   let weightSum = 0;
@@ -209,10 +211,12 @@ function renderWorldMap(world, seed) {
       const sz = cosLat * Math.sin(lon);
       const broad = fbm(noise, sx * 1.15, sy * 1.15, sz * 1.15, 3);
       const fine = fbm(noise, sx * 2.6 + 4, sy * 2.6, sz * 2.6, 2);
+      const grain = fbm(noise, sx * 18 + 19, sy * 18, sz * 18, 2);
       const index = y * WIDTH + x;
       const shape = broad * 0.86 + fine * 0.14;
       heights[index] = shape;
-      relief[index] = shape + fine * 0.3;
+      form[index] = shape + fine * 0.3;
+      relief[index] = form[index] + grain * 0.06;
       weights[index] = weight;
       weightSum += weight;
     }
@@ -236,8 +240,9 @@ function renderWorldMap(world, seed) {
       const temp = temperatureAt(x / WIDTH, v, cardTemp, locked);
       const iced = isIce(kind, height, sea, temp, v);
       const channel = !wet && !iced && rivers && rivers[index] === 1;
-      const ground = relief[index];
-      const shade = shadeAt(relief, x, y);
+      const field = wet ? form : relief;
+      const ground = field[index];
+      const shade = shadeAt(field, x, y);
       const verdant = kind === 'terrestrial' && cardTemp > -8 && cardTemp < 55;
       const rgb = channel
         ? [46, 104, 150]
@@ -253,6 +258,8 @@ function renderWorldMap(world, seed) {
       if (channel) riverCells += 1;
     }
   }
+
+  sharpen(rgba, WIDTH, HEIGHT);
 
   return {
     width: WIDTH,
@@ -409,14 +416,40 @@ function colorAt(kind, height, sea, iced, wet, verdant) {
   return [128 + t * 70, 102 + t * 80, 70 + t * 110];
 }
 
+function sharpen(rgba, width, height) {
+  const src = new Uint8ClampedArray(rgba);
+  const amount = 0.55;
+  for (let y = 0; y < height; y += 1) {
+    const up = (y > 0 ? y - 1 : y) * width;
+    const down = (y < height - 1 ? y + 1 : y) * width;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const left = row + ((x + width - 1) % width);
+      const right = row + ((x + 1) % width);
+      const index = (row + x) * 4;
+      for (let channel = 0; channel < 3; channel += 1) {
+        const center = src[index + channel];
+        const blur = (
+          src[(up + x) * 4 + channel]
+          + src[(down + x) * 4 + channel]
+          + src[left * 4 + channel]
+          + src[right * 4 + channel]
+        ) / 4;
+        rgba[index + channel] = clampByte(center + amount * (center - blur));
+      }
+    }
+  }
+}
+
 function shadeAt(heights, x, y) {
   const row = y * WIDTH;
   const left = heights[row + ((x + WIDTH - 1) % WIDTH)];
   const right = heights[row + ((x + 1) % WIDTH)];
   const up = heights[(y > 0 ? y - 1 : y) * WIDTH + x];
   const down = heights[(y < HEIGHT - 1 ? y + 1 : y) * WIDTH + x];
-  const dx = (right - left) * 26;
-  const dy = (down - up) * 26;
+  const gain = 26 * (WIDTH / 1024);
+  const dx = (right - left) * gain;
+  const dy = (down - up) * gain;
   const nx = -dx;
   const ny = -dy;
   const nz = 1;
@@ -522,7 +555,7 @@ function strokeHexGrid(ctx, width, height) {
   ctx.save();
   ctx.beginPath();
   ctx.strokeStyle = 'rgba(212, 228, 240, 0.34)';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = Math.max(1, width / 1024);
   for (let col = -1; col < cols; col += 1) {
     for (let row = -1; row < rows; row += 1) {
       const cx = col * dx;
@@ -544,13 +577,14 @@ function strokeHexGrid(ctx, width, height) {
 function drawCaption(ctx, map) {
   const text = map.caption;
   if (!text) return;
+  const scale = map.height / 512;
   ctx.save();
-  ctx.font = '16px "Share Tech Mono", monospace';
+  ctx.font = `${Math.round(16 * scale)}px "Share Tech Mono", monospace`;
   const width = ctx.measureText(text).width;
-  const x = 16;
-  const y = map.height - 28;
+  const x = Math.round(16 * scale);
+  const y = map.height - Math.round(28 * scale);
   ctx.fillStyle = 'rgba(8, 12, 16, 0.62)';
-  ctx.fillRect(x - 8, y - 16, width + 16, 26);
+  ctx.fillRect(x - Math.round(8 * scale), y - Math.round(16 * scale), width + Math.round(16 * scale), Math.round(26 * scale));
   ctx.fillStyle = '#d4e4f0';
   ctx.fillText(text, x, y + 2);
   ctx.restore();
